@@ -54,3 +54,27 @@ jobs:
           for extension in fbx obj blend png tga exr hdr wav ogg mp4; do
             grep -q "\*\.$extension filter=lfs" .gitattributes
           done
+
+  validate-memory-api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Services/MemoryAPI
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.5.11"
+          enable-cache: true
+
+      - name: Install Python dependencies
+        run: uv sync --extra dev
+
+      - name: Lint MemoryAPI with Ruff (Async & Bandit AppSec rules)
+        run: uv run ruff check app tests
+
+      - name: Run FastAPI Bi-Temporal & Hybrid RRF Pytest Suite
+        run: uv run pytest -v

@@ -3423,6 +3423,138 @@ bool FEdrathBiTemporalGraphAndRRFTest::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathNarrativeMemoryClosedLoopTest,
+    "Edrath.MemoryAPI.NarrativeMemoryClosedLoopTest",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathNarrativeMemoryClosedLoopTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UGameInstance* GameInstance = NewObject<UGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->Init();
+
+    UEdrathNarrativeSubsystem* NarrativeSys = GameInstance->GetSubsystem<UEdrathNarrativeSubsystem>();
+    UEdrathMemoryBridgeSubsystem* MemoryBridge = GameInstance->GetSubsystem<UEdrathMemoryBridgeSubsystem>();
+    TestNotNull(TEXT("NarrativeSubsystem must instantiate"), NarrativeSys);
+    TestNotNull(TEXT("MemoryBridgeSubsystem must instantiate"), MemoryBridge);
+
+    if (NarrativeSys && MemoryBridge)
+    {
+        const FString RestoredJson = TEXT(
+            "{"
+            "\"player_id\":\"kael_save_01\","
+            "\"character_id\":\"Ilyra\","
+            "\"character_state\":{"
+                "\"character_id\":\"Ilyra\",\"loyalty\":84.0,\"suspicion\":8.0,"
+                "\"emotional_stance\":\"Devoted\",\"rolling_summary\":\"Kael safeguarded Ilyra across Veyl.\","
+                "\"updated_at\":\"2026-11-29T18:00:00Z\""
+            "},"
+            "\"recent_turns\":[{\"id\":1,\"character_id\":\"Ilyra\",\"speaker\":\"Ilyra\",\"utterance\":\"Do you still hold our vow?\",\"loyalty_delta\":0.0,\"suspicion_delta\":0.0,\"created_at\":\"2026-11-29T18:00:00Z\"}],"
+            "\"world_facts\":[],"
+            "\"player_details\":[{\"detail_key\":\"sworn_oath\",\"detail_value\":\"Break the loop\",\"category\":\"Vow\",\"updated_at\":\"2026-11-29T18:00:00Z\"}],"
+            "\"active_graph_edges\":[{\"id\":9,\"subject\":\"Ilyra\",\"predicate\":\"PACT\",\"object_value\":\"ProtectKael\",\"fact_summary\":\"Ilyra pledged her blade in Chapter 2.\",\"timeline_state\":\"PresentTimeline\",\"valid_from_chapter\":2,\"valid_to_chapter\":null,\"valid_at\":\"2026-11-29T18:00:00Z\",\"invalidated_at\":null,\"tx_recorded_at\":\"2026-11-29T18:00:00Z\",\"confidence\":1.0}]"
+            "}");
+
+        FEdrathRestoredMemoryContext Restored;
+        TestTrue(TEXT("Restored payload must parse cleanly"), MemoryBridge->ParseCharacterContextJson(RestoredJson, Restored));
+        TestTrue(TEXT("ApplyRestoredCloudMemory must hydrate narrative state"), NarrativeSys->ApplyRestoredCloudMemory(Restored));
+
+        const FCompanionRelationshipState* IlyraState = NarrativeSys->GetCompanionStates().Find(FName(TEXT("Ilyra")));
+        TestNotNull(TEXT("Ilyra state must exist after hydration"), IlyraState);
+        if (IlyraState)
+        {
+            TestEqual(TEXT("Restored Ilyra loyalty must equal 84.0f"), IlyraState->Loyalty, 84.0f);
+            TestFalse(TEXT("Devoted Ilyra must no longer withhold critical truth"), IlyraState->bWithholdingCriticalTruth);
+        }
+
+        const FCompanionRelationshipState Adjusted = NarrativeSys->AdjustCompanionRelationship(FName(TEXT("Ilyra")), -5.0f, 80.0f);
+        TestTrue(TEXT("High suspicion >= 85 must trigger Hostile in Nhal flag"), Adjusted.bHasTurnedHostileInNhal);
+
+        const FString PromptPacket = NarrativeSys->BuildCharacterDialoguePromptContext(FName(TEXT("Ilyra")), TEXT("Tell me the truth."));
+        TestTrue(TEXT("Prompt packet must contain rolling summary"), PromptPacket.Contains(TEXT("safeguarded Ilyra")));
+        TestTrue(TEXT("Prompt packet must contain active graph edge summary"), PromptPacket.Contains(TEXT("pledged her blade")));
+        TestTrue(TEXT("Prompt packet must contain player input"), PromptPacket.Contains(TEXT("Tell me the truth.")));
+
+        UMemoryDialogueWidget* DialogueWidget = NewObject<UMemoryDialogueWidget>(TestWorld);
+        TestNotNull(TEXT("MemoryDialogueWidget must instantiate"), DialogueWidget);
+        if (DialogueWidget)
+        {
+            TArray<FText> Choices{FText::FromString(TEXT("I keep my vow.")), FText::FromString(TEXT("Stand down."))};
+            DialogueWidget->PopulateFromRestoredMemory(Restored, FText::FromString(TEXT("What is your answer?")), Choices);
+            TestTrue(TEXT("Widget must activate upon memory population"), DialogueWidget->IsDialogueActive());
+            TestEqual(TEXT("BoundCharacterId must match Ilyra"), DialogueWidget->GetBoundCharacterId(), FName(TEXT("Ilyra")));
+            TestTrue(TEXT("Dialogue text must inject Canon fact"), DialogueWidget->GetCurrentDialogueText().ToString().Contains(TEXT("Canon Ch.2")));
+            TestTrue(TEXT("Choosing valid option must succeed"), DialogueWidget->ChooseOption(0));
+            DialogueWidget->Dismiss();
+            TestFalse(TEXT("Dismiss must clear active dialogue state"), DialogueWidget->IsDialogueActive());
+        }
+    }
+
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathAshenNpcAndSaveBridgeTest,
+    "Edrath.MemoryAPI.AshenNpcAndSaveBridgeTest",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathAshenNpcAndSaveBridgeTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UGameInstance* GameInstance = NewObject<UGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->Init();
+
+    UEdrathNarrativeSubsystem* NarrativeSys = GameInstance->GetSubsystem<UEdrathNarrativeSubsystem>();
+    UEdrathSaveSubsystem* SaveSys = GameInstance->GetSubsystem<UEdrathSaveSubsystem>();
+    AAshenNPCCharacter* AshenNpc = TestWorld->SpawnActor<AAshenNPCCharacter>();
+    TestNotNull(TEXT("AAshenNPCCharacter must spawn cleanly"), AshenNpc);
+    TestNotNull(TEXT("SaveSubsystem must instantiate"), SaveSys);
+
+    if (AshenNpc && NarrativeSys && SaveSys)
+    {
+        TestTrue(TEXT("AshenNPC must implement IEdrathInteractableInterface"),
+            AshenNpc->GetClass()->ImplementsInterface(UEdrathInteractableInterface::StaticClass()));
+        TestTrue(TEXT("AshenNPC must accept player interaction"),
+            IEdrathInteractableInterface::Execute_CanInteract(AshenNpc, AshenNpc));
+        TestTrue(TEXT("AshenNPC must assign valid LivingNpcId on BeginPlay"), AshenNpc->LivingNpcId.IsValid());
+
+        const FText MutatedIdentity = FText::FromString(TEXT("Remembered as the Archivist's bell-ringer of Veyl."));
+        AshenNpc->RewriteLivingMemory(MutatedIdentity, false);
+        TestEqual(TEXT("AshenNPC local memory must reflect rewritten narrative"),
+            AshenNpc->GetCurrentLivingMemory().ToString(), MutatedIdentity.ToString());
+
+        UEdrathSaveGame* MockSave = NewObject<UEdrathSaveGame>(SaveSys);
+        MockSave->CurrentSettlementLoopDay = 5;
+        MockSave->bAct1LoopBroken = true;
+        MockSave->ClockUsagePrunedFuturesCount = 4;
+        MockSave->CompanionRelationshipMap = NarrativeSys->GetCompanionStates();
+
+        const FString SnapshotJson = SaveSys->BuildSaveSnapshotJson(MockSave);
+        TestTrue(TEXT("Save snapshot JSON must encode settlement_day"), SnapshotJson.Contains(TEXT("\"settlement_day\":5")));
+        TestTrue(TEXT("Save snapshot JSON must encode Broken loop graph edge"), SnapshotJson.Contains(TEXT("\"object_value\":\"Broken\"")));
+        TestTrue(TEXT("Save snapshot JSON must encode companions array"), SnapshotJson.Contains(TEXT("\"companions\":[")));
+    }
+
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
 
 
 
