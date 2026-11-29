@@ -251,6 +251,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI")
     bool FetchCharacterMemoryContextAsync(FName CharacterId, int32 MaxTurns = 12);
 
+    /** Dispatches an atomic save-state snapshot payload to POST /api/v1/memory/{player_id}/sync-snapshot. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Sync")
+    bool SyncSaveSnapshotJsonAsync(const FString& SnapshotJson);
+
     /** Builds deterministic strict JSON payload matching FastAPI DialogueTurnCreateRequest. */
     UFUNCTION(BlueprintPure, Category="Edrath|MemoryAPI|Serialization")
     FString BuildTurnRequestJson(

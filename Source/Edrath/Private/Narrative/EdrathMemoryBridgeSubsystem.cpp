@@ -384,6 +384,35 @@ bool UEdrathMemoryBridgeSubsystem::QueryBiTemporalMemoryAsync(
     return Request->ProcessRequest();
 }
 
+bool UEdrathMemoryBridgeSubsystem::SyncSaveSnapshotJsonAsync(const FString& SnapshotJson)
+{
+    if (!IsServiceUrlSafe(ServiceBaseUrl) || SnapshotJson.IsEmpty())
+    {
+        return false;
+    }
+
+    const FString Route = FString::Printf(TEXT("/api/v1/memory/%s/sync-snapshot"), *ActivePlayerId);
+    TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = CreateAuthenticatedRequest(TEXT("POST"), Route);
+    Request->SetContentAsString(SnapshotJson);
+
+    TWeakObjectPtr<UEdrathMemoryBridgeSubsystem> WeakSelf(this);
+    PendingRequests.Add(Request);
+    Request->OnProcessRequestComplete().BindLambda(
+        [WeakSelf](FHttpRequestPtr ReqPtr, FHttpResponsePtr RespPtr, bool bConnectedSuccessfully)
+        {
+            if (!WeakSelf.IsValid())
+            {
+                return;
+            }
+            WeakSelf->PendingRequests.Remove(ReqPtr);
+            const int32 Code = RespPtr.IsValid() ? RespPtr->GetResponseCode() : 0;
+            const bool bOk = bConnectedSuccessfully && (Code >= 200 && Code < 300);
+            WeakSelf->OnMemorySyncCompleted.Broadcast(bOk, Code, TEXT("SyncSaveSnapshot"));
+        });
+
+    return Request->ProcessRequest();
+}
+
 bool UEdrathMemoryBridgeSubsystem::FetchCharacterMemoryContextAsync(FName CharacterId, int32 MaxTurns)
 {
     if (!IsServiceUrlSafe(ServiceBaseUrl) || CharacterId.IsNone())

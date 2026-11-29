@@ -1,11 +1,17 @@
 #include "Core/EdrathSaveSubsystem.h"
 #include "Character/KaelCharacter.h"
 #include "BlackClock/BlackClockComponent.h"
+#include "Narrative/EdrathMemoryBridgeSubsystem.h"
 #include "Narrative/EdrathNarrativeSubsystem.h"
 #include "Narrative/EdrathForensicSubsystem.h"
 #include "World/EdrathWeatherSubsystem.h"
-#include "Kismet/GameplayStatics.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
 
 void UEdrathSaveSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -45,6 +51,10 @@ bool UEdrathSaveSubsystem::SaveGameToSlot(const FString& SlotName, int32 UserInd
     if (bSuccess)
     {
         ActiveSaveData = SaveObj;
+        if (bAutoSyncSavesToMemoryCloud)
+        {
+            SyncSaveSnapshotToMemoryCloud(SaveObj);
+        }
     }
 
     if (OnSaveGameCompleted.IsBound())
@@ -191,4 +201,100 @@ void UEdrathSaveSubsystem::ApplySaveToWorld(const UEdrathSaveGame* SaveObject)
             Weather->SetActiveWeather(SaveObject->ActiveWeatherType);
         }
     }
+}
+
+FString UEdrathSaveSubsystem::BuildSaveSnapshotJson(const UEdrathSaveGame* SaveObject) const
+{
+    const UEdrathSaveGame* SourceSave = SaveObject ? SaveObject : ActiveSaveData.Get();
+    if (!SourceSave)
+    {
+        return FString();
+    }
+
+    TSharedRef<FJsonObject> RootObj = MakeShared<FJsonObject>();
+    int32 ActiveChapter = 1;
+    if (UGameInstance* GI = GetGameInstance())
+    {
+        if (const UEdrathNarrativeSubsystem* Narrative = GI->GetSubsystem<UEdrathNarrativeSubsystem>())
+        {
+            ActiveChapter = FMath::Max(1, Narrative->ActiveNarrativeChapter);
+        }
+    }
+
+    RootObj->SetNumberField(TEXT("chapter"), ActiveChapter);
+    RootObj->SetStringField(TEXT("timeline_state"), TEXT("PresentTimeline"));
+    RootObj->SetNumberField(TEXT("settlement_day"), FMath::Clamp(SourceSave->CurrentSettlementLoopDay, 1, 7));
+    RootObj->SetBoolField(TEXT("loop_broken"), SourceSave->bAct1LoopBroken);
+    RootObj->SetNumberField(TEXT("pruned_futures_count"), FMath::Max(0, SourceSave->ClockUsagePrunedFuturesCount));
+
+    TArray<TSharedPtr<FJsonValue>> CompanionsArr;
+    for (const TPair<FName, FCompanionRelationshipState>& Pair : SourceSave->CompanionRelationshipMap)
+    {
+        TSharedRef<FJsonObject> CompObj = MakeShared<FJsonObject>();
+        CompObj->SetStringField(TEXT("character_id"), Pair.Key.ToString());
+        CompObj->SetNumberField(TEXT("loyalty"), FMath::Clamp(Pair.Value.Loyalty, 0.0f, 100.0f));
+        CompObj->SetNumberField(TEXT("suspicion"), FMath::Clamp(Pair.Value.SuspicionOfKael, 0.0f, 100.0f));
+        const FString Stance = Pair.Value.bHasTurnedHostileInNhal
+            ? TEXT("HostileDefecting")
+            : (Pair.Value.Loyalty >= 75.0f ? TEXT("Devoted") : TEXT("GuardedAlly"));
+        CompObj->SetStringField(TEXT("emotional_stance"), Stance);
+        CompanionsArr.Add(MakeShared<FJsonValueObject>(CompObj));
+    }
+    RootObj->SetArrayField(TEXT("companions"), CompanionsArr);
+
+    TArray<TSharedPtr<FJsonValue>> FactsArr;
+    for (const FEdrathEvidenceRecord& Record : SourceSave->EvidenceRegistry)
+    {
+        if (!Record.EvidenceTag.IsValid())
+        {
+            continue;
+        }
+        TSharedRef<FJsonObject> FactObj = MakeShared<FJsonObject>();
+        FactObj->SetStringField(TEXT("fact_tag"), Record.EvidenceTag.ToString());
+        FactObj->SetStringField(TEXT("statement"), Record.CurrentDescription.ToString());
+        FactObj->SetNumberField(TEXT("mutation_version"), FMath::Max(1, Record.MutationVersion));
+        FactObj->SetStringField(TEXT("region"), TEXT("Veyl"));
+        FactsArr.Add(MakeShared<FJsonValueObject>(FactObj));
+    }
+    RootObj->SetArrayField(TEXT("world_facts"), FactsArr);
+
+    TArray<TSharedPtr<FJsonValue>> EdgesArr;
+    TSharedRef<FJsonObject> LoopEdge = MakeShared<FJsonObject>();
+    LoopEdge->SetStringField(TEXT("subject"), TEXT("Act1Settlement"));
+    LoopEdge->SetStringField(TEXT("predicate"), TEXT("LOOP_STATUS"));
+    LoopEdge->SetStringField(TEXT("object_value"), SourceSave->bAct1LoopBroken ? TEXT("Broken") : TEXT("ActiveLoop"));
+    LoopEdge->SetStringField(
+        TEXT("fact_summary"),
+        FString::Printf(
+            TEXT("Settlement day %d; 7-day loop %s."),
+            SourceSave->CurrentSettlementLoopDay,
+            SourceSave->bAct1LoopBroken ? TEXT("broken") : TEXT("intact")));
+    LoopEdge->SetNumberField(TEXT("chapter"), ActiveChapter);
+    LoopEdge->SetStringField(TEXT("timeline_state"), TEXT("PresentTimeline"));
+    LoopEdge->SetNumberField(TEXT("confidence"), 1.0);
+    EdgesArr.Add(MakeShared<FJsonValueObject>(LoopEdge));
+    RootObj->SetArrayField(TEXT("graph_edges"), EdgesArr);
+
+    FString OutputJson;
+    const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutputJson);
+    FJsonSerializer::Serialize(RootObj, Writer);
+    return OutputJson;
+}
+
+bool UEdrathSaveSubsystem::SyncSaveSnapshotToMemoryCloud(const UEdrathSaveGame* SaveObject)
+{
+    const FString SnapshotJson = BuildSaveSnapshotJson(SaveObject);
+    if (SnapshotJson.IsEmpty())
+    {
+        return false;
+    }
+
+    if (UGameInstance* GI = GetGameInstance())
+    {
+        if (UEdrathMemoryBridgeSubsystem* MemoryBridge = GI->GetSubsystem<UEdrathMemoryBridgeSubsystem>())
+        {
+            return MemoryBridge->SyncSaveSnapshotJsonAsync(SnapshotJson);
+        }
+    }
+    return false;
 }

@@ -31,6 +31,17 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|SaveSystem")
     UEdrathSaveGame* GetActiveSaveData() const { return ActiveSaveData; }
 
+    /** Serializes active save state (companions, evidence, loop state) for atomic REST cloud sync. */
+    UFUNCTION(BlueprintPure, Category="Edrath|SaveSystem|MemorySync")
+    FString BuildSaveSnapshotJson(const UEdrathSaveGame* SaveObject = nullptr) const;
+
+    /** Pushes the active or supplied save snapshot asynchronously to the FastAPI Memory Service. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|SaveSystem|MemorySync")
+    bool SyncSaveSnapshotToMemoryCloud(const UEdrathSaveGame* SaveObject = nullptr);
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|SaveSystem|MemorySync")
+    bool bAutoSyncSavesToMemoryCloud = false;
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|SaveSystem")
     FOnSaveGameCompleted OnSaveGameCompleted;
 
