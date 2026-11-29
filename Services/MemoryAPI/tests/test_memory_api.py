@@ -393,3 +393,70 @@ async def test_hmac_player_scope_token_enforces_bola_isolation(
     monkeypatch.setattr(settings, "require_player_scope_token", True)
     missing_scope_resp = await api_client.get("/api/v1/memory/player_beta/context/Ilyra")
     assert missing_scope_resp.status_code == 403
+
+
+async def test_atomic_save_snapshot_sync_and_session_token_endpoint(
+    api_client: AsyncClient,
+) -> None:
+    token_resp = await api_client.post("/api/v1/memory/snapshot_hero/session-token")
+    assert token_resp.status_code == 200
+    player_token = token_resp.json()["player_token"]
+
+    # Sync complete autosave state in one atomic call using minted X-Player-Token
+    snapshot_payload = {
+        "chapter": 4,
+        "timeline_state": "PresentTimeline",
+        "settlement_day": 6,
+        "loop_broken": True,
+        "pruned_futures_count": 3,
+        "companions": [
+            {
+                "character_id": "Ilyra",
+                "loyalty": 88.0,
+                "suspicion": 5.0,
+                "emotional_stance": "Devoted",
+            }
+        ],
+        "world_facts": [
+            {
+                "fact_tag": "Story.Act1.LoopBroken",
+                "statement": "The eighth dawn arrived cleanly after breaking the Veyl crypt bell.",
+                "mutation_version": 3,
+                "region": "Veyl",
+            }
+        ],
+        "graph_edges": [
+            {
+                "subject": "Act1Settlement",
+                "predicate": "LOOP_STATUS",
+                "object_value": "Broken",
+                "fact_summary": "Kael shattered the 7-day settlement loop.",
+                "chapter": 4,
+                "timeline_state": "PresentTimeline",
+                "confidence": 1.0,
+            }
+        ],
+    }
+
+    sync_resp = await api_client.post(
+        "/api/v1/memory/snapshot_hero/sync-snapshot",
+        json=snapshot_payload,
+        headers={"X-Player-Token": player_token},
+    )
+    assert sync_resp.status_code == 200
+    body = sync_resp.json()
+    assert body["synced_companions"] == 1
+    assert body["synced_world_facts"] == 1
+    assert body["synced_graph_edges"] == 1
+
+    # Verify restored context reflects atomic sync immediately
+    ctx_resp = await api_client.get(
+        "/api/v1/memory/snapshot_hero/context/Ilyra",
+        headers={"X-Player-Token": player_token},
+    )
+    assert ctx_resp.status_code == 200
+    ctx = ctx_resp.json()
+    assert ctx["character_state"]["loyalty"] == 88.0
+    assert ctx["character_state"]["emotional_stance"] == "Devoted"
+    assert any(d["detail_key"] == "campaign_checkpoint" for d in ctx["player_details"])
+    assert any(e["object_value"] == "Broken" for e in ctx["active_graph_edges"])

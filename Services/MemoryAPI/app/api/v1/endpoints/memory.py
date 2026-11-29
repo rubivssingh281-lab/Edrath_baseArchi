@@ -6,7 +6,12 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.database import get_db, get_session_factory
-from app.core.security import get_verified_player_id, validate_safe_identifier
+from app.core.security import (
+    get_verified_player_id,
+    mint_player_scope_token,
+    validate_safe_identifier,
+    verify_api_token,
+)
 from app.repositories.memory_repo import MemoryRepository
 from app.schemas.memory import (
     CharacterContextResponse,
@@ -16,6 +21,9 @@ from app.schemas.memory import (
     MemoryResetResponse,
     PlayerDetailResponse,
     PlayerDetailUpsertRequest,
+    PlayerScopeTokenResponse,
+    SaveSnapshotSyncRequest,
+    SaveSnapshotSyncResponse,
     TemporalGraphEdgeUpsertRequest,
     TemporalGraphEdgeUpsertResponse,
     WorldFactResponse,
@@ -148,6 +156,37 @@ async def fetch_character_memory_context(
     """Returns cross-session character history, relationship state, world facts & details."""
     safe_char = validate_safe_identifier(character_id, "character_id")
     return await service.assemble_character_context(player_id, safe_char, max_turns=max_turns)
+
+
+@router.post(
+    "/{player_id}/sync-snapshot",
+    response_model=SaveSnapshotSyncResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def sync_save_snapshot(
+    player_id: VerifiedPlayerId,
+    payload: SaveSnapshotSyncRequest,
+    service: MemorySvc,
+) -> SaveSnapshotSyncResponse:
+    """Atomically syncs companion states, world facts, and temporal graph edges from an autosave."""
+    return await service.sync_save_snapshot(player_id, payload)
+
+
+@router.post(
+    "/{player_id}/session-token",
+    response_model=PlayerScopeTokenResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def issue_player_session_token(
+    player_id: str,
+    _api_token: Annotated[str, Depends(verify_api_token)],
+) -> PlayerScopeTokenResponse:
+    """Mints an HMAC-SHA256 X-Player-Token capability bound strictly to the requested player_id."""
+    safe_player = validate_safe_identifier(player_id, "player_id")
+    return PlayerScopeTokenResponse(
+        player_id=safe_player,
+        player_token=mint_player_scope_token(safe_player),
+    )
 
 
 @router.delete(

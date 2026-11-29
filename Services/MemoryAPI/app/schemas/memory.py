@@ -189,6 +189,54 @@ class CharacterContextResponse(BaseModel):
     active_graph_edges: list[TemporalGraphEdgeResponse] = Field(default_factory=list)
 
 
+class CompanionSnapshotItem(BaseModel):
+    """Compact companion state bundled inside an atomic save-state snapshot."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+
+    character_id: str = Field(min_length=2, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
+    loyalty: float = Field(ge=0.0, le=100.0)
+    suspicion: float = Field(ge=0.0, le=100.0)
+    emotional_stance: str = Field(min_length=1, max_length=48)
+
+
+class SaveSnapshotSyncRequest(BaseModel):
+    """Atomic batch sync payload dispatched by UEdrathSaveSubsystem on autosave."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+
+    chapter: int = Field(default=1, ge=1, le=1000)
+    timeline_state: str = Field(default="PresentTimeline", min_length=2, max_length=48)
+    settlement_day: int = Field(default=1, ge=1, le=7)
+    loop_broken: bool = False
+    pruned_futures_count: int = Field(default=0, ge=0, le=100000)
+    companions: list[CompanionSnapshotItem] = Field(default_factory=list, max_length=32)
+    world_facts: list[WorldFactUpsertRequest] = Field(default_factory=list, max_length=100)
+    graph_edges: list[TemporalGraphEdgeUpsertRequest] = Field(default_factory=list, max_length=100)
+
+
+class SaveSnapshotSyncResponse(BaseModel):
+    """Confirmation summary after committing an atomic save snapshot."""
+
+    model_config = ConfigDict(strict=True)
+
+    player_id: str
+    synced_companions: int
+    synced_world_facts: int
+    synced_graph_edges: int
+    superseded_edges: int
+
+
+class PlayerScopeTokenResponse(BaseModel):
+    """Scoped HMAC-SHA256 capability token binding client requests strictly to player_id."""
+
+    model_config = ConfigDict(strict=True)
+
+    player_id: str
+    player_token: str
+    algorithm: str = "HMAC-SHA256"
+
+
 class MemoryResetResponse(BaseModel):
     """Confirmation payload after clearing a character's episodic session history."""
 

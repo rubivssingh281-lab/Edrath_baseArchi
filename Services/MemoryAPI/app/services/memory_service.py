@@ -16,6 +16,8 @@ from app.schemas.memory import (
     MemoryResetResponse,
     PlayerDetailResponse,
     PlayerDetailUpsertRequest,
+    SaveSnapshotSyncRequest,
+    SaveSnapshotSyncResponse,
     TemporalGraphEdgeResponse,
     TemporalGraphEdgeUpsertRequest,
     TemporalGraphEdgeUpsertResponse,
@@ -283,6 +285,49 @@ class MemoryService:
                 )
                 for h in ranked_hits
             ],
+        )
+
+    async def sync_save_snapshot(
+        self,
+        player_id: str,
+        payload: SaveSnapshotSyncRequest,
+    ) -> SaveSnapshotSyncResponse:
+        now = datetime.now(UTC)
+        for companion in payload.companions:
+            state = await self._repo.get_or_create_character_state(
+                player_id,
+                companion.character_id,
+            )
+            state.loyalty = companion.loyalty
+            state.suspicion = companion.suspicion
+            state.emotional_stance = companion.emotional_stance
+            state.updated_at = now
+
+        for fact in payload.world_facts:
+            await self.upsert_world_fact(player_id, fact)
+
+        superseded_count = 0
+        for edge in payload.graph_edges:
+            res = await self.upsert_temporal_edge(player_id, edge)
+            if res.superseded_previous_fact:
+                superseded_count += 1
+
+        await self._repo.upsert_player_detail(
+            player_id=player_id,
+            detail_key="campaign_checkpoint",
+            detail_value=(
+                f"chapter={payload.chapter}, day={payload.settlement_day}, "
+                f"loop_broken={payload.loop_broken}, pruned={payload.pruned_futures_count}"
+            ),
+            category="SaveProgress",
+        )
+
+        return SaveSnapshotSyncResponse(
+            player_id=player_id,
+            synced_companions=len(payload.companions),
+            synced_world_facts=len(payload.world_facts),
+            synced_graph_edges=len(payload.graph_edges),
+            superseded_edges=superseded_count,
         )
 
     async def reset_character_history(

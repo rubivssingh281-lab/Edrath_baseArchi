@@ -1,0 +1,44 @@
+services:
+  memory-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      EDRATH_MEMORY_API_TOKEN: "${EDRATH_MEMORY_API_TOKEN:-edrath-dev-local-token}"
+      EDRATH_MEMORY_SIGNING_SECRET: "${EDRATH_MEMORY_SIGNING_SECRET:-edrath-dev-player-hmac-signing-key}"
+      EDRATH_MEMORY_DATABASE_URL: "${EDRATH_MEMORY_DATABASE_URL:-sqlite+aiosqlite:///./data/edrath_memory.db}"
+    volumes:
+      - edrath_memory_data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: edrath
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-edrath_local_dev_pw}"
+      POSTGRES_DB: edrath_memory
+    volumes:
+      - edrath_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edrath -d edrath_memory"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  edrath_memory_data:
+  edrath_pg_data:
