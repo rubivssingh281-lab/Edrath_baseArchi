@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.19.0] - 2026-11-29
+
+### Added & Integrated (Phases 22–23 Complete Memory-World-CI Loop)
+- **Narrative & Dialogue Memory Closed Loop (`Phase 22`)**:
+  - Upgraded `UEdrathNarrativeSubsystem` with `AdjustCompanionRelationship`, `ApplyRestoredCloudMemory`, `BuildCharacterDialoguePromptContext`, `OnCompanionRelationshipChanged`, and opt-in `bAutoSyncNarrativeToMemoryApi` cloud synchronization for evidence & companion stances.
+  - Upgraded `UMemoryDialogueWidget` with `SetDialogueSessionContext` and `PopulateFromRestoredMemory` so dialogue choices recall restored rolling summaries, active bi-temporal graph facts, and asynchronously log turns back to the Memory REST API.
+  - Completed `AAshenNPCCharacter` with `IEdrathInteractableInterface`, dynamic `LivingNpcId` registration, `OnLivingNpcMemoryMutated` subscription + `EndPlay` cleanup, and `RewriteLivingMemory`.
+- **Atomic Save-Snapshot Sync, Rootless Containers & Full-Stack CI (`Phase 23`)**:
+  - Added `POST /api/v1/memory/{player_id}/sync-snapshot` and `POST /api/v1/memory/{player_id}/session-token` endpoints in `Services/MemoryAPI/`, matched by `UEdrathSaveSubsystem::BuildSaveSnapshotJson` / `SyncSaveSnapshotToMemoryCloud` and `UEdrathMemoryBridgeSubsystem::SyncSaveSnapshotJsonAsync`.
+  - Added non-root BuildKit `Services/MemoryAPI/Dockerfile`, `.dockerignore`, and `docker-compose.yml` (SQLite WAL default + optional `pgvector/pgvector:pg17` profile).
+  - Upgraded `.github/workflows/ue5-syntax-and-test-check.yml` with an automated `validate-memory-api` job (`uv`, `ruff`, `pytest`) alongside new UE5 E2E tests (`FEdrathNarrativeMemoryClosedLoopTest`, `FEdrathAshenNpcAndSaveBridgeTest`).
+
 ## [0.18.0] - 2026-11-29
 
 ### Added & Optimized

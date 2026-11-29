@@ -61,6 +61,8 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 19** | **HLSL/MPC VisualFX Subsystem & Epilogue Dossier Synthesizer** | `UEdrathVisualFXSubsystem`, `FEdrathEpilogueDossier`, `UEdrathNarrativeSubsystem` | `FEdrathVisualFXAndEpilogueDossierTest` |
 | **Phase 20** | **Cross-Session Character Memory REST API & UE5 HTTP Bridge** | `Services/MemoryAPI/app/main.py`, `UEdrathMemoryBridgeSubsystem`, `Edrath.Build.cs` | `test_memory_api.py`, `FEdrathMemoryBridgeSerializationAndSyncTest` |
 | **Phase 21** | **Bi-Temporal Knowledge Graph, Hybrid BM25+Vector RRF & Player-Scoped HMAC Auth** | `TemporalMemoryEdge`, `Services/MemoryAPI/app/services/hybrid_rag.py`, `UEdrathMemoryBridgeSubsystem` | `test_memory_api.py`, `FEdrathBiTemporalGraphAndRRFTest` |
+| **Phase 22** | **Narrative-Dialogue Closed Loop & Ashen Expanse NPC Agency** | `UEdrathNarrativeSubsystem`, `UMemoryDialogueWidget`, `AAshenNPCCharacter` | `FEdrathNarrativeMemoryClosedLoopTest`, `FEdrathAshenNpcAndSaveBridgeTest` |
+| **Phase 23** | **Atomic Save-Cloud Snapshot Sync, Rootless Docker & Full-Stack CI** | `Services/MemoryAPI/Dockerfile`, `docker-compose.yml`, `UEdrathSaveSubsystem`, `.github/workflows/ue5-syntax-and-test-check.yml` | `test_atomic_save_snapshot_sync_and_session_token_endpoint`, GitHub Actions `validate` & `validate-memory-api` |
 
 ---
 
@@ -1872,3 +1874,17 @@ The complete 5-zone playable vertical slice of **Act I (*The Man Who Was Never B
 | **3** | `feat(act1): implement Zone 4 house forensic clues and Zone 5 crypt 114-year-dead priest memory reconstruction` | `Source/Edrath/Public/World/KaelHouseInteriorActor.h`, `Source/Edrath/Private/World/KaelHouseInteriorActor.cpp`, `Source/Edrath/Public/World/PriestCorpseActor.h`, `Source/Edrath/Private/World/PriestCorpseActor.cpp` |
 | **4** | `feat(act1): scaffold PreAlpha_Act1 level script actor, world partition data layers, and automated 5-zone vertical slice tests` | `Source/Edrath/Public/World/Act1BattlefieldLevelScriptActor.h`, `Source/Edrath/Private/World/Act1BattlefieldLevelScriptActor.cpp`, `Content/Maps/PreAlpha_Act1/L_PreAlpha_Act1_Manifest.json`, `Content/Maps/PreAlpha_Act1/DataLayers/*.json`, `Source/Edrath/Private/Tests/EdrathPreAlphaAutomationTest.cpp` |
 | **5** | `docs(stage2): update CHANGELOG and README` | `CHANGELOG.md`, `README.md` |
+
+---
+
+## 14. Stage 3 — Persistent Cross-Session Memory, Closed-Loop Narrative & Full-Stack DevOps Milestone
+
+The end-to-end persistent memory service, UE5 dialogue/save cloud loop, containerization, and CI verification milestone is delivered in **5 sequential commits**:
+
+| Commit # | Conventional Commit Scope | Key Subsystems & Verification Added |
+| :---: | :--- | :--- |
+| **1** | `feat(narrative): integrate UEdrathNarrativeSubsystem and UMemoryDialogueWidget with bi-temporal memory loop` | `UEdrathNarrativeSubsystem` (`ApplyRestoredCloudMemory`, `AdjustCompanionRelationship`, `BuildCharacterDialoguePromptContext`), `UMemoryDialogueWidget` (`PopulateFromRestoredMemory`, cloud turn logging) |
+| **2** | `feat(ashen-save): implement AshenNPCCharacter interaction contract and atomic save-cloud snapshot bridge` | `AAshenNPCCharacter` (`IEdrathInteractableInterface`, `RewriteLivingMemory`, `EndPlay` delegate cleanup), `UEdrathSaveSubsystem::BuildSaveSnapshotJson`, `UEdrathMemoryBridgeSubsystem::SyncSaveSnapshotJsonAsync` |
+| **3** | `feat(memory-api): add atomic sync-snapshot, session-token endpoints and rootless Docker setup` | `POST /sync-snapshot`, `POST /session-token`, rootless BuildKit `Services/MemoryAPI/Dockerfile`, `.dockerignore`, `docker-compose.yml` (`pgvector/pgvector:pg17` profile), `Services/MemoryAPI/README.md` |
+| **4** | `ci(test): add Narrative/Ashen/Save E2E automation tests and full-stack MemoryAPI GitHub CI` | `FEdrathNarrativeMemoryClosedLoopTest`, `FEdrathAshenNpcAndSaveBridgeTest`, GitHub Actions `validate-memory-api` job (`uv`, `ruff`, `pytest`) |
+| **5** | `docs(release): finalize Stage 3 changelog, README milestone log, and PR verification checklist` | `CHANGELOG.md` (`[0.19.0]`), `README.md`, `.github/pull_request_template.md` |
