@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.17.0] - 2026-11-29
+
+### Added
+- **Persistent Character & World Memory REST API (`Services/MemoryAPI/`)**:
+  - Built FastAPI + SQLAlchemy 2.0 Async microservice storing persistent cross-session story turns (`DialogueTurnRecord`), per-character relationship stances and compacted rolling summaries (`CharacterMemoryState`), versioned canon world truths (`WorldFactRecord`), and explicit player details (`PlayerDetailRecord`) on SQLite WAL / async PostgreSQL-compatible schema.
+  - Enforced constant-time `X-API-Key` / Bearer verification, `player_id` BOLA query isolation, `Idempotency-Key` deduplication on turn creation, monotonic `mutation_version` checks on world facts, strict Pydantic v2 DTOs (`ConfigDict(extra="forbid", strict=True)`), and RFC 9457 `application/problem+json` error responses.
+  - Verified live via `pytest` (`pytest-asyncio` + `httpx.AsyncClient`) and `ruff`.
+- **UE5 REST Client Bridge (`UEdrathMemoryBridgeSubsystem`)**:
+  - Enabled `"HTTP"`, `"Json"`, and `"JsonUtilities"` modules in `Source/Edrath/Edrath.Build.cs`.
+  - Implemented `UEdrathMemoryBridgeSubsystem` (`Source/Edrath/Public/Narrative/EdrathMemoryBridgeSubsystem.h`, `Source/Edrath/Private/Narrative/EdrathMemoryBridgeSubsystem.cpp`) for non-blocking cross-session dialogue persistence, world fact syncing, player detail storage, and full JSON context restoration with SSRF URL filtering and shutdown request cancellation.
+  - Added `FEdrathMemoryBridgeSerializationAndSyncTest` in `EdrathPreAlphaAutomationTest.cpp`.
+
 ## [0.16.0] - 2026-11-28
 
 ### Added (Phases 16–19 Major Systems Expansion)

@@ -12,7 +12,7 @@ public class Edrath : ModuleRules
         {
             "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
             "GameplayTags", "Niagara", "UMG", "AIModule", "NavigationSystem",
-            "PhysicsCore"
+            "PhysicsCore", "HTTP", "Json", "JsonUtilities"
         });
         PrivateDependencyModuleNames.AddRange(new string[]
         {

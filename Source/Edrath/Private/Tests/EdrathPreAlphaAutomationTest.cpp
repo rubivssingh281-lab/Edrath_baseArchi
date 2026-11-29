@@ -65,6 +65,7 @@
 #include "Core/EdrathVisualFXSubsystem.h"
 #include "Character/KaelInteractionScannerComponent.h"
 #include "Character/MaevraPursuerBossCharacter.h"
+#include "Narrative/EdrathMemoryBridgeSubsystem.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
     FEdrathPreAlphaVerticalSliceTest,
@@ -3210,6 +3211,103 @@ bool FEdrathVisualFXAndEpilogueDossierTest::RunTest(const FString&)
         TestEqual(TEXT("UncomfortableTruth must resolve with all 6 twist clues"),
             UnlockedDossier.ResolvedEnding, EEdrathEndingType::UncomfortableTruth);
         TestEqual(TEXT("DiscoveredTwistClueCount must equal 6"), UnlockedDossier.DiscoveredTwistClueCount, 6);
+    }
+
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
+
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathMemoryBridgeSerializationAndSyncTest,
+    "Edrath.MemoryAPI.MemoryBridgeSerializationAndSyncTest",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathMemoryBridgeSerializationAndSyncTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UGameInstance* GameInstance = NewObject<UGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->Init();
+
+    UEdrathMemoryBridgeSubsystem* MemoryBridge = GameInstance->GetSubsystem<UEdrathMemoryBridgeSubsystem>();
+    TestNotNull(TEXT("UEdrathMemoryBridgeSubsystem must instantiate via GameInstance"), MemoryBridge);
+
+    if (MemoryBridge)
+    {
+        // 1. SSRF & Scheme Guard Verification
+        TestTrue(TEXT("Localhost FastAPI URL must pass validation"),
+            MemoryBridge->IsServiceUrlSafe(TEXT("http://127.0.0.1:8000")));
+        TestFalse(TEXT("AWS metadata endpoint must be blocked by SSRF filter"),
+            MemoryBridge->IsServiceUrlSafe(TEXT("http://169.254.169.254/latest/meta-data/")));
+        TestFalse(TEXT("Non-HTTP scheme must be rejected"),
+            MemoryBridge->IsServiceUrlSafe(TEXT("file:///etc/passwd")));
+
+        // 2. Request JSON Generation Verification
+        const FString TurnJson = MemoryBridge->BuildTurnRequestJson(
+            FName(TEXT("Ilyra")),
+            TEXT("Kael"),
+            TEXT("I found the scratched portrait."),
+            10.0f,
+            5.0f);
+        TestTrue(TEXT("Turn JSON must contain character_id Ilyra"), TurnJson.Contains(TEXT("\"character_id\":\"Ilyra\"")));
+        TestTrue(TEXT("Turn JSON must contain loyalty_delta"), TurnJson.Contains(TEXT("\"loyalty_delta\":10")));
+
+        // 3. Cross-Session Context Deserialization & Offline Cache Verification
+        const FString MockContextJson = TEXT(
+            "{"
+            "\"player_id\":\"kael_save_01\","
+            "\"character_id\":\"Ilyra\","
+            "\"character_state\":{"
+                "\"character_id\":\"Ilyra\","
+                "\"loyalty\":75.0,"
+                "\"suspicion\":20.0,"
+                "\"emotional_stance\":\"Devoted\","
+                "\"rolling_summary\":\"Kael showed mercy in Veyl.\","
+                "\"updated_at\":\"2026-11-29T12:00:00Z\""
+            "},"
+            "\"recent_turns\":[{"
+                "\"id\":1,\"character_id\":\"Ilyra\",\"speaker\":\"Kael\","
+                "\"utterance\":\"We will break the 7-day loop together.\","
+                "\"loyalty_delta\":10.0,\"suspicion_delta\":-5.0,"
+                "\"created_at\":\"2026-11-29T12:01:00Z\""
+            "}],"
+            "\"world_facts\":[{"
+                "\"fact_tag\":\"Story.Act1.CryptTwistRevealed\","
+                "\"statement\":\"Settlement priest died 114 years ago.\","
+                "\"mutation_version\":2,\"region\":\"Veyl\","
+                "\"updated_at\":\"2026-11-29T12:02:00Z\""
+            "}],"
+            "\"player_details\":[{"
+                "\"detail_key\":\"sworn_promise\","
+                "\"detail_value\":\"Protect Senn in Nhal.\","
+                "\"category\":\"CompanionPact\","
+                "\"updated_at\":\"2026-11-29T12:03:00Z\""
+            "}]"
+            "}");
+
+        FEdrathRestoredMemoryContext Restored;
+        const bool bParsed = MemoryBridge->ParseCharacterContextJson(MockContextJson, Restored);
+        TestTrue(TEXT("Valid FastAPI context payload must deserialize cleanly"), bParsed);
+        TestEqual(TEXT("Restored character must be Ilyra"), Restored.CharacterId, FName(TEXT("Ilyra")));
+        TestEqual(TEXT("Restored loyalty must equal 75.0f"), Restored.Loyalty, 75.0f);
+        TestEqual(TEXT("Restored emotional stance must equal Devoted"), Restored.EmotionalStance, FString(TEXT("Devoted")));
+        TestEqual(TEXT("Recent turns count must equal 1"), Restored.RecentTurns.Num(), 1);
+        TestEqual(TEXT("World facts count must equal 1"), Restored.WorldFacts.Num(), 1);
+        TestEqual(TEXT("Player details count must equal 1"), Restored.PlayerDetails.Num(), 1);
+
+        FEdrathRestoredMemoryContext Cached;
+        TestTrue(TEXT("Parsed context must be retained in local subsystem cache"),
+            MemoryBridge->GetCachedCharacterContext(FName(TEXT("Ilyra")), Cached));
+        TestEqual(TEXT("Cached player detail key must match"), Cached.PlayerDetails[0].DetailKey, FString(TEXT("sworn_promise")));
     }
 
     TestWorld->DestroyWorld(false);

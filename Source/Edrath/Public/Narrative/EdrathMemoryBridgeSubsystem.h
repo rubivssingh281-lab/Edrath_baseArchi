@@ -1,0 +1,205 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "GameplayTagContainer.h"
+#include "Core/EdrathTypes.h"
+#include "Interfaces/IHttpRequest.h"
+#include "EdrathMemoryBridgeSubsystem.generated.h"
+
+/**
+ * FEdrathRestoredDialogueTurn
+ * Represents a single persisted conversation turn retrieved across sessions from the REST API.
+ */
+USTRUCT(BlueprintType)
+struct FEdrathRestoredDialogueTurn
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    FString Speaker;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    FString Utterance;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    float LoyaltyDelta = 0.0f;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    float SuspicionDelta = 0.0f;
+};
+
+/**
+ * FEdrathRestoredWorldFact
+ * Represents an established world truth restored from persistent REST storage.
+ */
+USTRUCT(BlueprintType)
+struct FEdrathRestoredWorldFact
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    FString FactTag;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    FString Statement;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    int32 MutationVersion = 1;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    FString Region;
+};
+
+/**
+ * FEdrathRestoredPlayerDetail
+ * Represents explicit personal details or promises shared by the player across sessions.
+ */
+USTRUCT(BlueprintType)
+struct FEdrathRestoredPlayerDetail
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    FString DetailKey;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    FString DetailValue;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    FString Category;
+};
+
+/**
+ * FEdrathRestoredMemoryContext
+ * Aggregated cross-session character memory packet returned by GET /api/v1/memory/{player_id}/context/{character_id}.
+ */
+USTRUCT(BlueprintType)
+struct FEdrathRestoredMemoryContext
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    FString PlayerId;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    FName CharacterId = NAME_None;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    float Loyalty = 50.0f;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    float Suspicion = 10.0f;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    FString EmotionalStance = TEXT("Neutral");
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    FString RollingSummary;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    TArray<FEdrathRestoredDialogueTurn> RecentTurns;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    TArray<FEdrathRestoredWorldFact> WorldFacts;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    TArray<FEdrathRestoredPlayerDetail> PlayerDetails;
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnMemoryContextRestoredSignature, FName, CharacterId, bool, bSuccess, const FEdrathRestoredMemoryContext&, Context);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnMemorySyncCompletedSignature, bool, bSuccess, int32, HttpStatusCode, const FString&, OperationName);
+
+/**
+ * UEdrathMemoryBridgeSubsystem
+ * Non-blocking HTTP/JSON GameInstance subsystem synchronizing character conversation history,
+ * companion emotional stances, world fact mutations, and player details with the FastAPI Memory Service.
+ */
+UCLASS()
+class EDRATH_API UEdrathMemoryBridgeSubsystem : public UGameInstanceSubsystem
+{
+    GENERATED_BODY()
+
+public:
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+    virtual void Deinitialize() override;
+
+    /** Configures endpoint URL, player identifier, and bearer/API-key token. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI")
+    void ConfigureServiceConnection(const FString& InBaseUrl, const FString& InPlayerId, const FString& InApiToken);
+
+    /** Validates service URL scheme and blocks SSRF cloud metadata endpoints. */
+    UFUNCTION(BlueprintPure, Category="Edrath|MemoryAPI")
+    bool IsServiceUrlSafe(const FString& Url) const;
+
+    /** Asynchronously posts a dialogue turn to persist conversation memory across sessions. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI")
+    bool RecordCharacterConversationTurnAsync(
+        FName CharacterId,
+        const FString& Speaker,
+        const FString& Utterance,
+        float LoyaltyDelta = 0.0f,
+        float SuspicionDelta = 0.0f,
+        const FString& IdempotencyKey = TEXT(""));
+
+    /** Asynchronously syncs a canonical world fact and its mutation version. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI")
+    bool SyncWorldFactToCloudAsync(FGameplayTag FactTag, const FString& Statement, int32 MutationVersion, EEdrathRegion Region);
+
+    /** Asynchronously persists an explicit player profile detail or vow. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI")
+    bool SavePlayerDetailAsync(const FString& DetailKey, const FString& DetailValue, const FString& Category = TEXT("PlayerProfile"));
+
+    /** Fetches restored cross-session memory context (relationship + turns + world facts + player details). */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI")
+    bool FetchCharacterMemoryContextAsync(FName CharacterId, int32 MaxTurns = 12);
+
+    /** Builds deterministic strict JSON payload matching FastAPI DialogueTurnCreateRequest. */
+    UFUNCTION(BlueprintPure, Category="Edrath|MemoryAPI|Serialization")
+    FString BuildTurnRequestJson(
+        FName CharacterId,
+        const FString& Speaker,
+        const FString& Utterance,
+        float LoyaltyDelta,
+        float SuspicionDelta) const;
+
+    /** Builds deterministic strict JSON payload matching FastAPI WorldFactUpsertRequest. */
+    UFUNCTION(BlueprintPure, Category="Edrath|MemoryAPI|Serialization")
+    FString BuildWorldFactRequestJson(FGameplayTag FactTag, const FString& Statement, int32 MutationVersion, EEdrathRegion Region) const;
+
+    /** Builds deterministic strict JSON payload matching FastAPI PlayerDetailUpsertRequest. */
+    UFUNCTION(BlueprintPure, Category="Edrath|MemoryAPI|Serialization")
+    FString BuildPlayerDetailRequestJson(const FString& DetailKey, const FString& DetailValue, const FString& Category) const;
+
+    /** Parses FastAPI CharacterContextResponse JSON into structured Unreal gameplay types and caches it. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Serialization")
+    bool ParseCharacterContextJson(const FString& JsonPayload, FEdrathRestoredMemoryContext& OutContext);
+
+    /** Retrieves cached restored memory context for a character if already fetched this session. */
+    UFUNCTION(BlueprintPure, Category="Edrath|MemoryAPI")
+    bool GetCachedCharacterContext(FName CharacterId, FEdrathRestoredMemoryContext& OutContext) const;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|MemoryAPI")
+    FString ServiceBaseUrl = TEXT("http://127.0.0.1:8000");
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|MemoryAPI")
+    FString ActivePlayerId = TEXT("kael_save_01");
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|MemoryAPI")
+    FString ApiAuthToken = TEXT("edrath-dev-local-token");
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|MemoryAPI")
+    FOnMemoryContextRestoredSignature OnMemoryContextRestored;
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|MemoryAPI")
+    FOnMemorySyncCompletedSignature OnMemorySyncCompleted;
+
+private:
+    TSharedRef<IHttpRequest, ESPMode::ThreadSafe> CreateAuthenticatedRequest(const FString& Verb, const FString& RoutePath) const;
+    static FString RegionToString(EEdrathRegion Region);
+
+    UPROPERTY()
+    TMap<FName, FEdrathRestoredMemoryContext> CachedCharacterContexts;
+
+    TArray<TSharedPtr<IHttpRequest, ESPMode::ThreadSafe>> PendingRequests;
+};
