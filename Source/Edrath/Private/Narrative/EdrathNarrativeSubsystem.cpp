@@ -1,4 +1,6 @@
 #include "Narrative/EdrathNarrativeSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "GameplayTagsManager.h"
 
 void UEdrathNarrativeSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -64,6 +66,21 @@ void UEdrathNarrativeSubsystem::AddOrMutateEvidence(FGameplayTag EvidenceTag, FT
     }
     Record.CurrentDescription = MoveTemp(NewDescription);
     Record.bIsForeshadowingTwistClue = bIsTwistClue;
+
+    if (bAutoSyncNarrativeToMemoryApi && EvidenceTag.IsValid())
+    {
+        if (UGameInstance* GI = GetGameInstance())
+        {
+            if (UEdrathMemoryBridgeSubsystem* MemoryBridge = GI->GetSubsystem<UEdrathMemoryBridgeSubsystem>())
+            {
+                MemoryBridge->SyncWorldFactToCloudAsync(
+                    EvidenceTag,
+                    Record.CurrentDescription.ToString(),
+                    Record.MutationVersion,
+                    EEdrathRegion::Veyl);
+            }
+        }
+    }
 }
 
 void UEdrathNarrativeSubsystem::RecordForestMutation(FGameplayTag MutationTag, FText MutationDescription)
@@ -242,4 +259,147 @@ FEdrathEpilogueDossier UEdrathNarrativeSubsystem::CompileEpilogueDossier(EEdrath
     }
 
     return Dossier;
+}
+
+FCompanionRelationshipState UEdrathNarrativeSubsystem::AdjustCompanionRelationship(
+    FName CompanionId,
+    float LoyaltyDelta,
+    float SuspicionDelta,
+    const FString& TurnReason)
+{
+    FCompanionRelationshipState& State = CompanionStates.FindOrAdd(CompanionId);
+    State.CompanionID = CompanionId;
+    State.Loyalty = FMath::Clamp(State.Loyalty + LoyaltyDelta, 0.0f, 100.0f);
+    State.SuspicionOfKael = FMath::Clamp(State.SuspicionOfKael + SuspicionDelta, 0.0f, 100.0f);
+    State.bHasTurnedHostileInNhal = (State.SuspicionOfKael >= 85.0f);
+    State.bWithholdingCriticalTruth = (State.Loyalty < 70.0f || State.SuspicionOfKael >= 35.0f);
+
+    OnCompanionRelationshipChanged.Broadcast(CompanionId, State);
+
+    if (bAutoSyncNarrativeToMemoryApi && !CompanionId.IsNone())
+    {
+        if (UGameInstance* GI = GetGameInstance())
+        {
+            if (UEdrathMemoryBridgeSubsystem* MemoryBridge = GI->GetSubsystem<UEdrathMemoryBridgeSubsystem>())
+            {
+                const FString Utterance = TurnReason.IsEmpty()
+                    ? FString::Printf(TEXT("Relationship shifted (Loyalty %.0f, Suspicion %.0f)"), State.Loyalty, State.SuspicionOfKael)
+                    : TurnReason;
+                MemoryBridge->RecordCharacterConversationTurnAsync(
+                    CompanionId,
+                    TEXT("Kael"),
+                    Utterance,
+                    LoyaltyDelta,
+                    SuspicionDelta,
+                    TEXT(""),
+                    ActiveNarrativeChapter,
+                    TEXT("PresentTimeline"));
+
+                const FString Stance = State.bHasTurnedHostileInNhal
+                    ? TEXT("HostileDefecting")
+                    : (State.Loyalty >= 75.0f ? TEXT("Devoted") : TEXT("GuardedAlly"));
+                MemoryBridge->SyncTemporalGraphFactAsync(
+                    CompanionId.ToString(),
+                    TEXT("COMPANION_STANCE"),
+                    Stance,
+                    Utterance,
+                    ActiveNarrativeChapter,
+                    TEXT("PresentTimeline"),
+                    1.0f);
+            }
+        }
+    }
+
+    return State;
+}
+
+bool UEdrathNarrativeSubsystem::ApplyRestoredCloudMemory(const FEdrathRestoredMemoryContext& RestoredContext)
+{
+    if (RestoredContext.CharacterId.IsNone())
+    {
+        return false;
+    }
+
+    FCompanionRelationshipState& State = CompanionStates.FindOrAdd(RestoredContext.CharacterId);
+    State.CompanionID = RestoredContext.CharacterId;
+    State.Loyalty = FMath::Clamp(RestoredContext.Loyalty, 0.0f, 100.0f);
+    State.SuspicionOfKael = FMath::Clamp(RestoredContext.Suspicion, 0.0f, 100.0f);
+    State.bHasTurnedHostileInNhal = (State.SuspicionOfKael >= 85.0f || RestoredContext.EmotionalStance.Equals(TEXT("HostileDefecting"), ESearchCase::IgnoreCase));
+    State.bWithholdingCriticalTruth = (State.Loyalty < 70.0f || State.SuspicionOfKael >= 35.0f);
+
+    for (const FEdrathRestoredWorldFact& Fact : RestoredContext.WorldFacts)
+    {
+        const FGameplayTag Tag = UGameplayTagsManager::Get().RequestGameplayTag(FName(*Fact.FactTag), false);
+        if (Tag.IsValid())
+        {
+            const FEdrathEvidenceRecord* Existing = EvidenceRegistry.Find(Tag);
+            if (!Existing || Fact.MutationVersion > Existing->MutationVersion)
+            {
+                FEdrathEvidenceRecord& Record = EvidenceRegistry.FindOrAdd(Tag);
+                Record.EvidenceTag = Tag;
+                Record.CurrentDescription = FText::FromString(Fact.Statement);
+                Record.MutationVersion = Fact.MutationVersion;
+                Record.bIsForeshadowingTwistClue = Fact.FactTag.Contains(TEXT("Twist"), ESearchCase::IgnoreCase);
+            }
+        }
+    }
+
+    RestoredCloudContexts.Add(RestoredContext.CharacterId, RestoredContext);
+    OnCompanionRelationshipChanged.Broadcast(RestoredContext.CharacterId, State);
+    return true;
+}
+
+FString UEdrathNarrativeSubsystem::BuildCharacterDialoguePromptContext(
+    FName CharacterId,
+    const FString& PlayerInput) const
+{
+    TArray<FString> Lines;
+    if (const FCompanionRelationshipState* State = CompanionStates.Find(CharacterId))
+    {
+        Lines.Add(FString::Printf(
+            TEXT("[Character=%s Loyalty=%.1f Suspicion=%.1f Hostile=%s Chapter=%d]"),
+            *CharacterId.ToString(),
+            State->Loyalty,
+            State->SuspicionOfKael,
+            State->bHasTurnedHostileInNhal ? TEXT("true") : TEXT("false"),
+            ActiveNarrativeChapter));
+    }
+    else
+    {
+        Lines.Add(FString::Printf(TEXT("[Character=%s Chapter=%d]"), *CharacterId.ToString(), ActiveNarrativeChapter));
+    }
+
+    if (const FEdrathRestoredMemoryContext* Cloud = RestoredCloudContexts.Find(CharacterId))
+    {
+        if (!Cloud->RollingSummary.IsEmpty())
+        {
+            Lines.Add(FString::Printf(TEXT("StorySummary: %s"), *Cloud->RollingSummary));
+        }
+        for (const FEdrathTemporalGraphEdge& Edge : Cloud->ActiveGraphEdges)
+        {
+            Lines.Add(FString::Printf(
+                TEXT("Fact[%s Ch.%d]: %s %s %s (%s)"),
+                *Edge.TimelineState,
+                Edge.ValidFromChapter,
+                *Edge.Subject,
+                *Edge.Predicate,
+                *Edge.ObjectValue,
+                *Edge.FactSummary));
+        }
+        for (const FEdrathRestoredPlayerDetail& Detail : Cloud->PlayerDetails)
+        {
+            Lines.Add(FString::Printf(TEXT("PlayerDetail[%s]: %s"), *Detail.DetailKey, *Detail.DetailValue));
+        }
+        for (const FEdrathRestoredDialogueTurn& Turn : Cloud->RecentTurns)
+        {
+            Lines.Add(FString::Printf(TEXT("RecentTurn %s: %s"), *Turn.Speaker, *Turn.Utterance));
+        }
+    }
+
+    if (!PlayerInput.IsEmpty())
+    {
+        Lines.Add(FString::Printf(TEXT("PlayerInput: %s"), *PlayerInput));
+    }
+
+    return FString::Join(Lines, TEXT("\n"));
 }

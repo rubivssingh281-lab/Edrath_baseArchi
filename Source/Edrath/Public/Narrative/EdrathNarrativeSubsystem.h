@@ -3,12 +3,14 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Core/EdrathTypes.h"
+#include "Narrative/EdrathMemoryBridgeSubsystem.h"
 #include "EdrathNarrativeSubsystem.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSettlementLoopReset, int32, TotalLoopResets);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnBeliefWeightChanged, FGameplayTag, BuildingTag, float, NewBeliefWeight);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnForestMutationChanged, FGameplayTag, MutationTag, int32, MutationVersion);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnLivingNpcMemoryMutated, FGuid, LivingNpcId, FText, NewMemoryDescription);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCompanionRelationshipChanged, FName, CompanionId, const FCompanionRelationshipState&, NewState);
 
 UCLASS()
 class EDRATH_API UEdrathNarrativeSubsystem : public UGameInstanceSubsystem
@@ -133,6 +135,28 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Narrative|Endings")
     FEdrathEpilogueDossier CompileEpilogueDossier(EEdrathEndingType PlayerSelectedPhilosophy) const;
 
+    /** Mutates a companion's loyalty/suspicion bounds and optionally pushes a temporal stance edge to cloud memory. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Narrative|Companions")
+    FCompanionRelationshipState AdjustCompanionRelationship(
+        FName CompanionId,
+        float LoyaltyDelta,
+        float SuspicionDelta,
+        const FString& TurnReason = TEXT(""));
+
+    /** Hydrates local narrative state from a FastAPI cross-session memory restoration payload. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Narrative|MemorySync")
+    bool ApplyRestoredCloudMemory(const FEdrathRestoredMemoryContext& RestoredContext);
+
+    /** Formats companion stance, rolling summary, and active graph facts into a roleplay prompt packet. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Narrative|MemorySync")
+    FString BuildCharacterDialoguePromptContext(FName CharacterId, const FString& PlayerInput) const;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Narrative|MemorySync")
+    bool bAutoSyncNarrativeToMemoryApi = false;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Narrative|MemorySync")
+    int32 ActiveNarrativeChapter = 1;
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|Narrative")
     FOnSettlementLoopReset OnSettlementLoopReset;
 
@@ -144,6 +168,9 @@ public:
 
     UPROPERTY(BlueprintAssignable, Category="Edrath|Narrative|AshenExpanse")
     FOnLivingNpcMemoryMutated OnLivingNpcMemoryMutated;
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|Narrative|Companions")
+    FOnCompanionRelationshipChanged OnCompanionRelationshipChanged;
 
 private:
     int32 CurrentSettlementDay = 1;
@@ -159,4 +186,5 @@ private:
     TArray<FGameplayTag> UnchosenPossibilityTags;
     TMap<EEdrathRegion, float> RegionalInstabilityMap;
     TMap<FName, FCompanionRelationshipState> CompanionStates;
+    TMap<FName, FEdrathRestoredMemoryContext> RestoredCloudContexts;
 };

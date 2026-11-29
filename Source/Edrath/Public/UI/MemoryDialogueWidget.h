@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Narrative/EdrathMemoryBridgeSubsystem.h"
 #include "MemoryDialogueWidget.generated.h"
 
 class UTextBlock;
@@ -25,6 +26,21 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|UI|Dialogue")
     void DisplayDialogue(const FText& InSpeakerName, const FText& InDialogueText, const TArray<FText>& InChoices);
 
+    /** Binds dialogue choices to a persistent NPC identifier, narrative chapter, and optional cloud sync. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|UI|Dialogue|Memory")
+    void SetDialogueSessionContext(
+        FName InCharacterId,
+        int32 InChapter = 1,
+        const FString& InTimelineState = TEXT("PresentTimeline"),
+        bool bInSyncChoicesToMemoryApi = false);
+
+    /** Displays dialogue enriched with cross-session restored summary & active bi-temporal graph truths. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|UI|Dialogue|Memory")
+    void PopulateFromRestoredMemory(
+        const FEdrathRestoredMemoryContext& RestoredContext,
+        const FText& OpeningPrompt,
+        const TArray<FText>& InChoices);
+
     UFUNCTION(BlueprintCallable, Category="Edrath|UI|Dialogue")
     bool ChooseOption(int32 ChoiceIndex);
 
@@ -42,6 +58,9 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Edrath|UI|Dialogue")
     bool IsDialogueActive() const { return bIsActive; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|UI|Dialogue|Memory")
+    FName GetBoundCharacterId() const { return BoundCharacterId; }
 
     UPROPERTY(BlueprintAssignable, Category="Edrath|UI|Dialogue")
     FOnDialogueChoiceSelected OnChoiceSelected;
@@ -68,4 +87,8 @@ private:
     FText CurrentDialogueText;
     TArray<FText> CurrentChoices;
     bool bIsActive = false;
+    FName BoundCharacterId = NAME_None;
+    int32 BoundChapter = 1;
+    FString BoundTimelineState = TEXT("PresentTimeline");
+    bool bSyncChoicesToMemoryApi = false;
 };
