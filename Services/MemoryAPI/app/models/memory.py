@@ -92,3 +92,47 @@ class PlayerDetailRecord(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
+
+
+class TemporalMemoryEdge(Base):
+    """Bi-temporal knowledge graph edge tracking both story valid-time and ingestion time."""
+
+    __tablename__ = "temporal_memory_edges"
+    __table_args__ = (
+        Index(
+            "ix_temporal_edge_lookup",
+            "player_id",
+            "subject",
+            "predicate",
+            "timeline_state",
+        ),
+        Index(
+            "ix_temporal_edge_window",
+            "player_id",
+            "valid_from_chapter",
+            "valid_to_chapter",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    player_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    subject: Mapped[str] = mapped_column(String(96), nullable=False)
+    predicate: Mapped[str] = mapped_column(String(96), nullable=False)
+    object_value: Mapped[str] = mapped_column(String(256), nullable=False)
+    fact_summary: Mapped[str] = mapped_column(Text, nullable=False)
+    timeline_state: Mapped[str] = mapped_column(
+        String(48), nullable=False, default="PresentTimeline"
+    )
+    valid_from_chapter: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    valid_to_chapter: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    valid_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
+    )
+    invalidated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
+    tx_recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
+    )
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    embedding_json: Mapped[str] = mapped_column(Text, nullable=False, default="")

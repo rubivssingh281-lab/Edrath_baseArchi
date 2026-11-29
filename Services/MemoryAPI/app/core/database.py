@@ -18,7 +18,8 @@ class Base(DeclarativeBase):
     """Declarative base for all Edrath persistent memory ORM entities."""
 
 
-def _build_engine(database_url: str) -> AsyncEngine:
+def build_async_engine(database_url: str) -> AsyncEngine:
+    """Builds an async SQLAlchemy engine tuned for SQLite WAL concurrency or PostgreSQL pooling."""
     is_sqlite = database_url.startswith("sqlite")
     kwargs: dict[str, object] = {"pool_pre_ping": True}
     if not is_sqlite:
@@ -34,12 +35,13 @@ def _build_engine(database_url: str) -> AsyncEngine:
             cursor.execute("PRAGMA journal_mode=WAL;")
             cursor.execute("PRAGMA synchronous=NORMAL;")
             cursor.execute("PRAGMA foreign_keys=ON;")
+            cursor.execute("PRAGMA busy_timeout=5000;")
             cursor.close()
 
     return async_engine
 
 
-engine: AsyncEngine = _build_engine(settings.database_url)
+engine: AsyncEngine = build_async_engine(settings.database_url)
 AsyncSessionLocal: async_sessionmaker[AsyncSession] = async_sessionmaker(
     engine,
     expire_on_commit=False,
@@ -50,6 +52,11 @@ async def init_db() -> None:
     """Creates database schema tables cleanly on application startup."""
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
+
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    """Provides session factory so background extraction tasks share DI overrides safely."""
+    return AsyncSessionLocal
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

@@ -5,10 +5,11 @@ from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import settings
-from app.core.database import Base, get_db
+from app.core.database import Base, build_async_engine, get_db, get_session_factory
+from app.core.security import mint_player_scope_token
 from app.main import app
 
 
@@ -16,7 +17,7 @@ from app.main import app
 async def api_client(tmp_path: Path) -> AsyncGenerator[AsyncClient, None]:
     """Provides an isolated async SQLite DB and ASGI HTTP client per test."""
     db_path = tmp_path / "test_edrath_memory.db"
-    test_engine = create_async_engine(f"sqlite+aiosqlite:///{db_path}")
+    test_engine = build_async_engine(f"sqlite+aiosqlite:///{db_path}")
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
@@ -31,7 +32,11 @@ async def api_client(tmp_path: Path) -> AsyncGenerator[AsyncClient, None]:
                 await session.rollback()
                 raise
 
+    def _override_session_factory() -> async_sessionmaker[AsyncSession]:
+        return session_factory
+
     app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[get_session_factory] = _override_session_factory
     headers = {"X-API-Key": settings.api_token}
 
     async with AsyncClient(
@@ -208,3 +213,183 @@ async def test_rolling_summary_compaction_and_reset(api_client: AsyncClient) -> 
     reset_resp = await api_client.delete("/api/v1/memory/compaction_user/characters/Orren")
     assert reset_resp.status_code == 200
     assert reset_resp.json()["deleted_turns"] == len(ctx["recent_turns"])
+
+
+async def test_bitemporal_graph_contradiction_and_point_in_time_recall(
+    api_client: AsyncClient,
+) -> None:
+    # Chapter 1 truth
+    ch1_resp = await api_client.put(
+        "/api/v1/memory/temporal_hero/graph-facts",
+        json={
+            "subject": "VeylSanctumBridge",
+            "predicate": "BRIDGE_STATUS",
+            "object_value": "Intact",
+            "fact_summary": (
+                "The stone bridge across Veyl ravine stands intact under Iron Vanguard watch."
+            ),
+            "chapter": 1,
+            "timeline_state": "PresentTimeline",
+            "confidence": 1.0,
+        },
+    )
+    assert ch1_resp.status_code == 200
+    ch1_body = ch1_resp.json()
+    assert ch1_body["superseded_previous_fact"] is False
+    ch1_edge_id = ch1_body["active_edge"]["id"]
+
+    # Chapter 3 contradicting evolution -> non-destructive invalidation of Ch.1 edge
+    ch3_resp = await api_client.put(
+        "/api/v1/memory/temporal_hero/graph-facts",
+        json={
+            "subject": "VeylSanctumBridge",
+            "predicate": "BRIDGE_STATUS",
+            "object_value": "Destroyed",
+            "fact_summary": (
+                "Ilyra shattered the stone bridge across Veyl ravine to sever the pursuit."
+            ),
+            "chapter": 3,
+            "timeline_state": "PresentTimeline",
+            "confidence": 0.98,
+        },
+    )
+    assert ch3_resp.status_code == 200
+    ch3_body = ch3_resp.json()
+    assert ch3_body["superseded_previous_fact"] is True
+    assert ch3_body["invalidated_edge_id"] == ch1_edge_id
+    assert ch3_body["active_edge"]["valid_from_chapter"] == 3
+
+    # Alternate timeline branch state stays isolated from PresentTimeline
+    alt_resp = await api_client.put(
+        "/api/v1/memory/temporal_hero/graph-facts",
+        json={
+            "subject": "VeylSanctumBridge",
+            "predicate": "BRIDGE_STATUS",
+            "object_value": "Crystallized",
+            "fact_summary": (
+                "In the rejected timeline the Veyl ravine bridge froze into amber glass."
+            ),
+            "chapter": 3,
+            "timeline_state": "RejectedTimeline",
+        },
+    )
+    assert alt_resp.status_code == 200
+
+    # Point-in-time query: Chapter 1 -> Intact (no Chapter 3 leakage)
+    q_ch1 = await api_client.get(
+        "/api/v1/memory/temporal_hero/query",
+        params={
+            "q": "Veyl ravine bridge status",
+            "as_of_chapter": 1,
+            "timeline_state": "PresentTimeline",
+        },
+    )
+    assert q_ch1.status_code == 200
+    hits_ch1 = q_ch1.json()["hits"]
+    assert len(hits_ch1) == 1
+    assert "Intact" in hits_ch1[0]["content"]
+
+    # Point-in-time query: Chapter 2 -> still Intact
+    q_ch2 = await api_client.get(
+        "/api/v1/memory/temporal_hero/query",
+        params={
+            "q": "Veyl ravine bridge status",
+            "as_of_chapter": 2,
+            "timeline_state": "PresentTimeline",
+        },
+    )
+    assert "Intact" in q_ch2.json()["hits"][0]["content"]
+
+    # Point-in-time query: Chapter 3 -> Destroyed
+    q_ch3 = await api_client.get(
+        "/api/v1/memory/temporal_hero/query",
+        params={
+            "q": "Veyl ravine bridge status",
+            "as_of_chapter": 3,
+            "timeline_state": "PresentTimeline",
+        },
+    )
+    hits_ch3 = q_ch3.json()["hits"]
+    assert len(hits_ch3) == 1
+    assert "Destroyed" in hits_ch3[0]["content"]
+
+    # Historical timeline audit sees both active and invalidated edges
+    q_hist = await api_client.get(
+        "/api/v1/memory/temporal_hero/query",
+        params={
+            "q": "Veyl ravine bridge status",
+            "timeline_state": "PresentTimeline",
+            "include_historical": True,
+        },
+    )
+    hist_hits = q_hist.json()["hits"]
+    assert any(not h["is_active"] and "Intact" in h["content"] for h in hist_hits)
+    assert any(h["is_active"] and "Destroyed" in h["content"] for h in hist_hits)
+
+
+async def test_hybrid_rrf_ranking_and_background_turn_extraction(
+    api_client: AsyncClient,
+) -> None:
+    turn_resp = await api_client.post(
+        "/api/v1/memory/rrf_explorer/turns",
+        json={
+            "character_id": "Ilyra",
+            "speaker": "Kael",
+            "utterance": "I swore to protect Maevra inside the flooded crypt.",
+            "loyalty_delta": 12.0,
+            "chapter": 2,
+            "timeline_state": "PresentTimeline",
+        },
+    )
+    assert turn_resp.status_code == 201
+
+    # Add unrelated noise fact to validate ranking specificity
+    await api_client.put(
+        "/api/v1/memory/rrf_explorer/world-facts",
+        json={
+            "fact_tag": "Lore.OrchardWeather",
+            "statement": "Ash frost blankets the western wheat granary.",
+            "mutation_version": 1,
+            "region": "Ashvale",
+        },
+    )
+
+    q_resp = await api_client.get(
+        "/api/v1/memory/rrf_explorer/query",
+        params={"q": "swore protect Maevra crypt", "top_k": 5},
+    )
+    assert q_resp.status_code == 200
+    data = q_resp.json()
+    assert data["total_candidates_evaluated"] >= 3
+    assert len(data["hits"]) >= 1
+    top_hit = data["hits"][0]
+    assert "Maevra" in top_hit["content"]
+    assert top_hit["rrf_score"] > 0.0
+    assert top_hit["vector_score"] > 0.0
+    assert top_hit["lexical_score"] > 0.0
+    assert any(h["source_type"] == "graph_edge" for h in data["hits"])
+
+
+async def test_hmac_player_scope_token_enforces_bola_isolation(
+    api_client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    alpha_token = mint_player_scope_token("player_alpha")
+
+    ok_resp = await api_client.get(
+        "/api/v1/memory/player_alpha/context/Ilyra",
+        headers={"X-Player-Token": alpha_token},
+    )
+    assert ok_resp.status_code == 200
+
+    # Cross-player path spoofing with valid API key + player_alpha scope token must return 403
+    bola_resp = await api_client.get(
+        "/api/v1/memory/player_beta/context/Ilyra",
+        headers={"X-Player-Token": alpha_token},
+    )
+    assert bola_resp.status_code == 403
+    assert bola_resp.headers["content-type"].startswith("application/problem+json")
+
+    monkeypatch.setattr(settings, "require_player_scope_token", True)
+    missing_scope_resp = await api_client.get("/api/v1/memory/player_beta/context/Ilyra")
+    assert missing_scope_resp.status_code == 403

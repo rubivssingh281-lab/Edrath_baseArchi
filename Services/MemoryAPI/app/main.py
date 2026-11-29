@@ -2,15 +2,17 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.router import api_router
 from app.core.config import settings
-from app.core.database import engine, init_db
+from app.core.database import engine, get_db, init_db
 from app.schemas.memory import ProblemDetail
 
 
@@ -71,10 +73,9 @@ async def liveness_probe() -> dict[str, str]:
 
 
 @app.get("/readyz", tags=["Health"])
-async def readiness_probe() -> dict[str, str]:
-    """Verifies async database connectivity before accepting traffic."""
-    async with engine.connect() as conn:
-        await conn.execute(text("SELECT 1"))
+async def readiness_probe(db: Annotated[AsyncSession, Depends(get_db)]) -> dict[str, str]:
+    """Verifies injected async database session connectivity before accepting traffic."""
+    await db.execute(text("SELECT 1"))
     return {"status": "ready"}
 
 

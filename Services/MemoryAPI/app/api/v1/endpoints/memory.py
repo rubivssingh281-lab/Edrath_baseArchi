@@ -2,23 +2,26 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.database import get_db
+from app.core.database import get_db, get_session_factory
 from app.core.security import get_verified_player_id, validate_safe_identifier
 from app.repositories.memory_repo import MemoryRepository
 from app.schemas.memory import (
     CharacterContextResponse,
     DialogueTurnCreateRequest,
     DialogueTurnResponse,
+    HybridMemoryQueryResponse,
     MemoryResetResponse,
     PlayerDetailResponse,
     PlayerDetailUpsertRequest,
+    TemporalGraphEdgeUpsertRequest,
+    TemporalGraphEdgeUpsertResponse,
     WorldFactResponse,
     WorldFactUpsertRequest,
 )
-from app.services.memory_service import MemoryService
+from app.services.memory_service import MemoryService, run_background_turn_extraction
 
 router = APIRouter(prefix="/memory", tags=["Memory"])
 
@@ -30,6 +33,7 @@ def get_memory_service(db: Annotated[AsyncSession, Depends(get_db)]) -> MemorySe
 
 VerifiedPlayerId = Annotated[str, Depends(get_verified_player_id)]
 MemorySvc = Annotated[MemoryService, Depends(get_memory_service)]
+SessionFactoryDep = Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)]
 
 
 @router.post(
@@ -40,11 +44,27 @@ MemorySvc = Annotated[MemoryService, Depends(get_memory_service)]
 async def record_dialogue_turn(
     player_id: VerifiedPlayerId,
     payload: DialogueTurnCreateRequest,
-    service: MemorySvc,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
+    session_factory: SessionFactoryDep,
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> DialogueTurnResponse:
-    """Logs a character conversation turn and updates persistent relationship stance."""
-    return await service.record_turn(player_id, payload, idempotency_key)
+    """Logs a turn synchronously and extracts temporal knowledge-graph triples asynchronously."""
+    service = MemoryService(MemoryRepository(db))
+    response = await service.record_turn(player_id, payload, idempotency_key)
+    # Release DB write lock before FastAPI triggers BackgroundTasks on the same WAL file
+    await db.commit()
+    background_tasks.add_task(
+        run_background_turn_extraction,
+        session_factory,
+        player_id,
+        payload.character_id,
+        payload.speaker,
+        payload.utterance,
+        payload.chapter,
+        payload.timeline_state,
+    )
+    return response
 
 
 @router.put(
@@ -73,6 +93,45 @@ async def upsert_player_detail(
 ) -> PlayerDetailResponse:
     """Persists explicit details, promises, or identity choices shared by the player."""
     return await service.upsert_player_detail(player_id, payload)
+
+
+@router.put(
+    "/{player_id}/graph-facts",
+    response_model=TemporalGraphEdgeUpsertResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def upsert_temporal_graph_fact(
+    player_id: VerifiedPlayerId,
+    payload: TemporalGraphEdgeUpsertRequest,
+    service: MemorySvc,
+) -> TemporalGraphEdgeUpsertResponse:
+    """Records a bi-temporal narrative edge without destroying prior chapter history."""
+    return await service.upsert_temporal_edge(player_id, payload)
+
+
+@router.get(
+    "/{player_id}/query",
+    response_model=HybridMemoryQueryResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def query_bi_temporal_memory(
+    player_id: VerifiedPlayerId,
+    service: MemorySvc,
+    q: Annotated[str, Query(min_length=1, max_length=300)],
+    as_of_chapter: Annotated[int | None, Query(ge=1, le=1000)] = None,
+    timeline_state: Annotated[str | None, Query(min_length=2, max_length=48)] = None,
+    include_historical: bool = False,
+    top_k: Annotated[int, Query(ge=1, le=50)] = 8,
+) -> HybridMemoryQueryResponse:
+    """Performs hybrid BM25 + dense vector RRF search with point-in-time chapter resolution."""
+    return await service.query_hybrid_memory(
+        player_id=player_id,
+        query=q,
+        as_of_chapter=as_of_chapter,
+        timeline_state=timeline_state,
+        include_historical=include_historical,
+        top_k=top_k,
+    )
 
 
 @router.get(

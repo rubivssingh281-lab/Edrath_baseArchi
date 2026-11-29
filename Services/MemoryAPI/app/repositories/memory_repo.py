@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.memory import (
     CharacterMemoryState,
     DialogueTurnRecord,
     PlayerDetailRecord,
+    TemporalMemoryEdge,
     WorldFactRecord,
 )
 
@@ -209,6 +210,121 @@ class MemoryRepository:
             .where(PlayerDetailRecord.player_id == player_id)
             .order_by(PlayerDetailRecord.detail_key.asc())
         )
+        return list((await self._db.scalars(stmt)).all())
+
+    async def list_recent_player_turns(
+        self,
+        player_id: str,
+        limit: int = 100,
+    ) -> list[DialogueTurnRecord]:
+        stmt = (
+            select(DialogueTurnRecord)
+            .where(DialogueTurnRecord.player_id == player_id)
+            .order_by(DialogueTurnRecord.id.desc())
+            .limit(limit)
+        )
+        return list((await self._db.scalars(stmt)).all())
+
+    async def upsert_temporal_edge(
+        self,
+        player_id: str,
+        subject: str,
+        predicate: str,
+        object_value: str,
+        fact_summary: str,
+        chapter: int,
+        timeline_state: str,
+        confidence: float,
+        embedding_json: str,
+    ) -> tuple[TemporalMemoryEdge, int | None, bool]:
+        """Inserts a bi-temporal edge and non-destructively closes any superseded truth."""
+        now = datetime.now(UTC)
+        active_stmt = (
+            select(TemporalMemoryEdge)
+            .where(
+                TemporalMemoryEdge.player_id == player_id,
+                TemporalMemoryEdge.subject == subject,
+                TemporalMemoryEdge.predicate == predicate,
+                TemporalMemoryEdge.timeline_state == timeline_state,
+                TemporalMemoryEdge.valid_to_chapter.is_(None),
+                TemporalMemoryEdge.invalidated_at.is_(None),
+            )
+            .order_by(TemporalMemoryEdge.valid_from_chapter.desc(), TemporalMemoryEdge.id.desc())
+        )
+        existing_active = await self._db.scalar(active_stmt)
+        invalidated_id: int | None = None
+        superseded = False
+        valid_to_chapter: int | None = None
+
+        if existing_active is not None:
+            if (
+                existing_active.object_value == object_value
+                and existing_active.fact_summary == fact_summary
+                and existing_active.valid_from_chapter <= chapter
+            ):
+                existing_active.confidence = confidence
+                existing_active.tx_recorded_at = now
+                await self._db.flush()
+                return existing_active, None, False
+
+            if chapter >= existing_active.valid_from_chapter:
+                existing_active.valid_to_chapter = chapter
+                existing_active.invalidated_at = now
+                invalidated_id = existing_active.id
+                superseded = True
+            else:
+                # Out-of-order historical backfill terminates cleanly where future truth began
+                valid_to_chapter = existing_active.valid_from_chapter
+
+        new_edge = TemporalMemoryEdge(
+            player_id=player_id,
+            subject=subject,
+            predicate=predicate,
+            object_value=object_value,
+            fact_summary=fact_summary,
+            timeline_state=timeline_state,
+            valid_from_chapter=chapter,
+            valid_to_chapter=valid_to_chapter,
+            valid_at=now,
+            invalidated_at=None,
+            tx_recorded_at=now,
+            confidence=confidence,
+            embedding_json=embedding_json,
+        )
+        self._db.add(new_edge)
+        await self._db.flush()
+        return new_edge, invalidated_id, superseded
+
+    async def list_temporal_edges(
+        self,
+        player_id: str,
+        as_of_chapter: int | None = None,
+        timeline_state: str | None = None,
+        include_historical: bool = False,
+        limit: int = 200,
+    ) -> list[TemporalMemoryEdge]:
+        stmt = select(TemporalMemoryEdge).where(TemporalMemoryEdge.player_id == player_id)
+        if timeline_state is not None:
+            stmt = stmt.where(TemporalMemoryEdge.timeline_state == timeline_state)
+
+        if as_of_chapter is not None:
+            stmt = stmt.where(
+                TemporalMemoryEdge.valid_from_chapter <= as_of_chapter,
+                or_(
+                    TemporalMemoryEdge.valid_to_chapter.is_(None),
+                    TemporalMemoryEdge.valid_to_chapter > as_of_chapter,
+                ),
+            )
+        elif not include_historical:
+            stmt = stmt.where(
+                TemporalMemoryEdge.valid_to_chapter.is_(None),
+                TemporalMemoryEdge.invalidated_at.is_(None),
+            )
+
+        stmt = stmt.order_by(
+            TemporalMemoryEdge.valid_from_chapter.desc(),
+            TemporalMemoryEdge.id.desc(),
+        ).limit(limit)
         return list((await self._db.scalars(stmt)).all())
 
     async def reset_character_history(self, player_id: str, character_id: str) -> int:

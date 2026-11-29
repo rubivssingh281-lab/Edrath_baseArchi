@@ -28,6 +28,8 @@ class DialogueTurnCreateRequest(BaseModel):
     loyalty_delta: float = Field(default=0.0, ge=-100.0, le=100.0)
     suspicion_delta: float = Field(default=0.0, ge=-100.0, le=100.0)
     emotional_stance: str | None = Field(default=None, min_length=1, max_length=48)
+    chapter: int = Field(default=1, ge=1, le=1000)
+    timeline_state: str = Field(default="PresentTimeline", min_length=2, max_length=48)
 
 
 class DialogueTurnResponse(BaseModel):
@@ -101,6 +103,78 @@ class CharacterMemoryStateResponse(BaseModel):
     updated_at: datetime
 
 
+class TemporalGraphEdgeUpsertRequest(BaseModel):
+    """Bi-temporal world/relationship edge supporting non-destructive state evolution."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+
+    subject: str = Field(min_length=2, max_length=96, pattern=r"^[A-Za-z0-9_.:-]+$")
+    predicate: str = Field(min_length=2, max_length=96, pattern=r"^[A-Za-z0-9_.:-]+$")
+    object_value: str = Field(min_length=1, max_length=256)
+    fact_summary: str = Field(min_length=1, max_length=2000)
+    chapter: int = Field(default=1, ge=1, le=1000)
+    timeline_state: str = Field(default="PresentTimeline", min_length=2, max_length=48)
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+
+
+class TemporalGraphEdgeResponse(BaseModel):
+    """Serialized bi-temporal knowledge graph edge with validity interval & ingestion timestamps."""
+
+    model_config = ConfigDict(from_attributes=True, strict=True)
+
+    id: int
+    subject: str
+    predicate: str
+    object_value: str
+    fact_summary: str
+    timeline_state: str
+    valid_from_chapter: int
+    valid_to_chapter: int | None
+    valid_at: datetime
+    invalidated_at: datetime | None
+    tx_recorded_at: datetime
+    confidence: float
+
+
+class TemporalGraphEdgeUpsertResponse(BaseModel):
+    """Result of inserting or evolving a bi-temporal knowledge graph edge."""
+
+    model_config = ConfigDict(strict=True)
+
+    active_edge: TemporalGraphEdgeResponse
+    invalidated_edge_id: int | None
+    superseded_previous_fact: bool
+
+
+class HybridMemoryHitResponse(BaseModel):
+    """Ranked memory hit returned by hybrid BM25 + dense vector Reciprocal Rank Fusion."""
+
+    model_config = ConfigDict(strict=True)
+
+    source_type: str
+    identifier: str
+    content: str
+    rrf_score: float
+    vector_score: float
+    lexical_score: float
+    chapter: int | None = None
+    timeline_state: str | None = None
+    is_active: bool = True
+
+
+class HybridMemoryQueryResponse(BaseModel):
+    """Point-in-time bi-temporal + hybrid RRF recall response bundle."""
+
+    model_config = ConfigDict(strict=True)
+
+    player_id: str
+    query: str
+    as_of_chapter: int | None
+    timeline_state: str | None
+    total_candidates_evaluated: int
+    hits: list[HybridMemoryHitResponse]
+
+
 class CharacterContextResponse(BaseModel):
     """Complete cross-session prompt & gameplay memory restoration bundle for a character."""
 
@@ -112,6 +186,7 @@ class CharacterContextResponse(BaseModel):
     recent_turns: list[DialogueTurnResponse]
     world_facts: list[WorldFactResponse]
     player_details: list[PlayerDetailResponse]
+    active_graph_edges: list[TemporalGraphEdgeResponse] = Field(default_factory=list)
 
 
 class MemoryResetResponse(BaseModel):

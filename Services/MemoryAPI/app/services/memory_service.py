@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
 from app.core.config import settings
 from app.repositories.memory_repo import MemoryRepository
 from app.schemas.memory import (
@@ -9,11 +11,24 @@ from app.schemas.memory import (
     CharacterMemoryStateResponse,
     DialogueTurnCreateRequest,
     DialogueTurnResponse,
+    HybridMemoryHitResponse,
+    HybridMemoryQueryResponse,
     MemoryResetResponse,
     PlayerDetailResponse,
     PlayerDetailUpsertRequest,
+    TemporalGraphEdgeResponse,
+    TemporalGraphEdgeUpsertRequest,
+    TemporalGraphEdgeUpsertResponse,
     WorldFactResponse,
     WorldFactUpsertRequest,
+)
+from app.services.hybrid_rag import (
+    RetrievalCandidate,
+    decode_embedding,
+    embed_text,
+    encode_embedding,
+    extract_temporal_triples,
+    rank_with_hybrid_rrf,
 )
 
 
@@ -129,6 +144,7 @@ class MemoryService:
         turns = await self._repo.list_recent_turns(player_id, character_id, limit=bounded_turns)
         world_facts = await self._repo.list_world_facts(player_id)
         player_details = await self._repo.list_player_details(player_id)
+        active_edges = await self._repo.list_temporal_edges(player_id, limit=25)
 
         return CharacterContextResponse(
             player_id=player_id,
@@ -137,6 +153,136 @@ class MemoryService:
             recent_turns=[DialogueTurnResponse.model_validate(t) for t in turns],
             world_facts=[WorldFactResponse.model_validate(w) for w in world_facts],
             player_details=[PlayerDetailResponse.model_validate(p) for p in player_details],
+            active_graph_edges=[
+                TemporalGraphEdgeResponse.model_validate(edge) for edge in active_edges
+            ],
+        )
+
+    async def upsert_temporal_edge(
+        self,
+        player_id: str,
+        payload: TemporalGraphEdgeUpsertRequest,
+    ) -> TemporalGraphEdgeUpsertResponse:
+        searchable = (
+            f"{payload.subject} {payload.predicate} {payload.object_value} {payload.fact_summary}"
+        )
+        embedding_json = encode_embedding(embed_text(searchable))
+        active_edge, invalidated_id, superseded = await self._repo.upsert_temporal_edge(
+            player_id=player_id,
+            subject=payload.subject,
+            predicate=payload.predicate,
+            object_value=payload.object_value,
+            fact_summary=payload.fact_summary,
+            chapter=payload.chapter,
+            timeline_state=payload.timeline_state,
+            confidence=payload.confidence,
+            embedding_json=embedding_json,
+        )
+        return TemporalGraphEdgeUpsertResponse(
+            active_edge=TemporalGraphEdgeResponse.model_validate(active_edge),
+            invalidated_edge_id=invalidated_id,
+            superseded_previous_fact=superseded,
+        )
+
+    async def query_hybrid_memory(
+        self,
+        player_id: str,
+        query: str,
+        as_of_chapter: int | None = None,
+        timeline_state: str | None = None,
+        include_historical: bool = False,
+        top_k: int = 8,
+    ) -> HybridMemoryQueryResponse:
+        edges = await self._repo.list_temporal_edges(
+            player_id=player_id,
+            as_of_chapter=as_of_chapter,
+            timeline_state=timeline_state,
+            include_historical=include_historical,
+            limit=200,
+        )
+        candidates: list[RetrievalCandidate] = []
+        for edge in edges:
+            text_repr = (
+                f"[{edge.timeline_state} Ch.{edge.valid_from_chapter}] "
+                f"{edge.subject} {edge.predicate} {edge.object_value}: {edge.fact_summary}"
+            )
+            candidates.append(
+                RetrievalCandidate(
+                    source_type="graph_edge",
+                    identifier=f"{edge.subject}.{edge.predicate}#{edge.id}",
+                    content=text_repr,
+                    embedding=decode_embedding(edge.embedding_json, text_repr),
+                    chapter=edge.valid_from_chapter,
+                    timeline_state=edge.timeline_state,
+                    is_active=edge.valid_to_chapter is None and edge.invalidated_at is None,
+                )
+            )
+
+        # Point-in-time historical reconstruction strictly prevents future canon leakage
+        if as_of_chapter is None:
+            for fact in await self._repo.list_world_facts(player_id):
+                text_repr = f"[WorldFact:{fact.region} v{fact.mutation_version}] {fact.statement}"
+                candidates.append(
+                    RetrievalCandidate(
+                        source_type="world_fact",
+                        identifier=fact.fact_tag,
+                        content=text_repr,
+                        embedding=tuple(embed_text(text_repr)),
+                        chapter=None,
+                        timeline_state="PresentTimeline",
+                        is_active=True,
+                    )
+                )
+            for detail in await self._repo.list_player_details(player_id):
+                text_repr = (
+                    f"[PlayerDetail:{detail.category}] {detail.detail_key}: {detail.detail_value}"
+                )
+                candidates.append(
+                    RetrievalCandidate(
+                        source_type="player_detail",
+                        identifier=detail.detail_key,
+                        content=text_repr,
+                        embedding=tuple(embed_text(text_repr)),
+                        chapter=None,
+                        timeline_state="PresentTimeline",
+                        is_active=True,
+                    )
+                )
+            for turn in await self._repo.list_recent_player_turns(player_id, limit=80):
+                text_repr = f"[{turn.character_id}] {turn.speaker}: {turn.utterance}"
+                candidates.append(
+                    RetrievalCandidate(
+                        source_type="dialogue_turn",
+                        identifier=f"turn:{turn.character_id}:{turn.id}",
+                        content=text_repr,
+                        embedding=tuple(embed_text(text_repr)),
+                        chapter=None,
+                        timeline_state="PresentTimeline",
+                        is_active=True,
+                    )
+                )
+
+        ranked_hits = rank_with_hybrid_rrf(query=query, candidates=candidates, top_k=top_k)
+        return HybridMemoryQueryResponse(
+            player_id=player_id,
+            query=query,
+            as_of_chapter=as_of_chapter,
+            timeline_state=timeline_state,
+            total_candidates_evaluated=len(candidates),
+            hits=[
+                HybridMemoryHitResponse(
+                    source_type=h.source_type,
+                    identifier=h.identifier,
+                    content=h.content,
+                    rrf_score=h.rrf_score,
+                    vector_score=h.vector_score,
+                    lexical_score=h.lexical_score,
+                    chapter=h.chapter,
+                    timeline_state=h.timeline_state,
+                    is_active=h.is_active,
+                )
+                for h in ranked_hits
+            ],
         )
 
     async def reset_character_history(
@@ -150,3 +296,40 @@ class MemoryService:
             character_id=character_id,
             deleted_turns=deleted,
         )
+
+
+async def run_background_turn_extraction(
+    session_factory: async_sessionmaker[AsyncSession],
+    player_id: str,
+    character_id: str,
+    speaker: str,
+    utterance: str,
+    chapter: int,
+    timeline_state: str,
+) -> None:
+    """Asynchronously extracts temporal narrative triples after POST /turns returns HTTP 201."""
+    triples = extract_temporal_triples(
+        utterance=utterance,
+        speaker=speaker,
+        character_id=character_id,
+    )
+    if not triples:
+        return
+
+    async with session_factory() as session:
+        repo = MemoryRepository(session)
+        service = MemoryService(repo)
+        for triple in triples:
+            await service.upsert_temporal_edge(
+                player_id=player_id,
+                payload=TemporalGraphEdgeUpsertRequest(
+                    subject=triple.subject,
+                    predicate=triple.predicate,
+                    object_value=triple.object_value,
+                    fact_summary=triple.fact_summary,
+                    chapter=chapter,
+                    timeline_state=timeline_state,
+                    confidence=triple.confidence,
+                ),
+            )
+        await session.commit()
