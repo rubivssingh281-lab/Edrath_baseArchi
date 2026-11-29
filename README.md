@@ -60,6 +60,7 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 18** | **Chronal Combat Interface & Act II Maevra Pursuer Boss** | `IEdrathChronalCombatInterface`, `AMaevraPursuerBossCharacter`, `UEdrathEchoCombatComponent` | `FEdrathChronalCombatAndMaevraEncounterTest` |
 | **Phase 19** | **HLSL/MPC VisualFX Subsystem & Epilogue Dossier Synthesizer** | `UEdrathVisualFXSubsystem`, `FEdrathEpilogueDossier`, `UEdrathNarrativeSubsystem` | `FEdrathVisualFXAndEpilogueDossierTest` |
 | **Phase 20** | **Cross-Session Character Memory REST API & UE5 HTTP Bridge** | `Services/MemoryAPI/app/main.py`, `UEdrathMemoryBridgeSubsystem`, `Edrath.Build.cs` | `test_memory_api.py`, `FEdrathMemoryBridgeSerializationAndSyncTest` |
+| **Phase 21** | **Bi-Temporal Knowledge Graph, Hybrid BM25+Vector RRF & Player-Scoped HMAC Auth** | `TemporalMemoryEdge`, `Services/MemoryAPI/app/services/hybrid_rag.py`, `UEdrathMemoryBridgeSubsystem` | `test_memory_api.py`, `FEdrathBiTemporalGraphAndRRFTest` |
 
 ---
 

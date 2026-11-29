@@ -71,6 +71,77 @@ struct FEdrathRestoredPlayerDetail
 };
 
 /**
+ * FEdrathTemporalGraphEdge
+ * Bi-temporal narrative relationship edge matching FastAPI TemporalGraphEdgeResponse.
+ */
+USTRUCT(BlueprintType)
+struct FEdrathTemporalGraphEdge
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString Subject;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString Predicate;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString ObjectValue;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString FactSummary;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString TimelineState = TEXT("PresentTimeline");
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    int32 ValidFromChapter = 1;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    int32 ValidToChapter = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    float Confidence = 1.0f;
+};
+
+/**
+ * FEdrathHybridMemoryHit
+ * Ranked recall hit returned by FastAPI Hybrid BM25 + Dense Vector Reciprocal Rank Fusion.
+ */
+USTRUCT(BlueprintType)
+struct FEdrathHybridMemoryHit
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString SourceType;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString Identifier;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString Content;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    float RrfScore = 0.0f;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    float VectorScore = 0.0f;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    float LexicalScore = 0.0f;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    int32 Chapter = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString TimelineState;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    bool bIsActive = true;
+};
+
+/**
  * FEdrathRestoredMemoryContext
  * Aggregated cross-session character memory packet returned by GET /api/v1/memory/{player_id}/context/{character_id}.
  */
@@ -105,10 +176,14 @@ struct FEdrathRestoredMemoryContext
 
     UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
     TArray<FEdrathRestoredPlayerDetail> PlayerDetails;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    TArray<FEdrathTemporalGraphEdge> ActiveGraphEdges;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnMemoryContextRestoredSignature, FName, CharacterId, bool, bSuccess, const FEdrathRestoredMemoryContext&, Context);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnMemorySyncCompletedSignature, bool, bSuccess, int32, HttpStatusCode, const FString&, OperationName);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnHybridMemoryQueriedSignature, const FString&, QueryText, bool, bSuccess, const TArray<FEdrathHybridMemoryHit>&, Hits);
 
 /**
  * UEdrathMemoryBridgeSubsystem
@@ -140,7 +215,9 @@ public:
         const FString& Utterance,
         float LoyaltyDelta = 0.0f,
         float SuspicionDelta = 0.0f,
-        const FString& IdempotencyKey = TEXT(""));
+        const FString& IdempotencyKey = TEXT(""),
+        int32 Chapter = 1,
+        const FString& TimelineState = TEXT("PresentTimeline"));
 
     /** Asynchronously syncs a canonical world fact and its mutation version. */
     UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI")
@@ -149,6 +226,26 @@ public:
     /** Asynchronously persists an explicit player profile detail or vow. */
     UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI")
     bool SavePlayerDetailAsync(const FString& DetailKey, const FString& DetailValue, const FString& Category = TEXT("PlayerProfile"));
+
+    /** Asynchronously upserts a bi-temporal knowledge graph edge preserving prior chapter validity. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Graph")
+    bool SyncTemporalGraphFactAsync(
+        const FString& Subject,
+        const FString& Predicate,
+        const FString& ObjectValue,
+        const FString& FactSummary,
+        int32 Chapter = 1,
+        const FString& TimelineState = TEXT("PresentTimeline"),
+        float Confidence = 1.0f);
+
+    /** Performs point-in-time bi-temporal + hybrid BM25/vector RRF memory search via GET /query. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Graph")
+    bool QueryBiTemporalMemoryAsync(
+        const FString& QueryText,
+        int32 AsOfChapter = 0,
+        const FString& TimelineStateFilter = TEXT(""),
+        bool bIncludeHistorical = false,
+        int32 TopK = 8);
 
     /** Fetches restored cross-session memory context (relationship + turns + world facts + player details). */
     UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI")
@@ -161,7 +258,20 @@ public:
         const FString& Speaker,
         const FString& Utterance,
         float LoyaltyDelta,
-        float SuspicionDelta) const;
+        float SuspicionDelta,
+        int32 Chapter = 1,
+        const FString& TimelineState = TEXT("PresentTimeline")) const;
+
+    /** Builds deterministic strict JSON payload matching FastAPI TemporalGraphEdgeUpsertRequest. */
+    UFUNCTION(BlueprintPure, Category="Edrath|MemoryAPI|Serialization")
+    FString BuildTemporalGraphFactJson(
+        const FString& Subject,
+        const FString& Predicate,
+        const FString& ObjectValue,
+        const FString& FactSummary,
+        int32 Chapter = 1,
+        const FString& TimelineState = TEXT("PresentTimeline"),
+        float Confidence = 1.0f) const;
 
     /** Builds deterministic strict JSON payload matching FastAPI WorldFactUpsertRequest. */
     UFUNCTION(BlueprintPure, Category="Edrath|MemoryAPI|Serialization")
@@ -174,6 +284,10 @@ public:
     /** Parses FastAPI CharacterContextResponse JSON into structured Unreal gameplay types and caches it. */
     UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Serialization")
     bool ParseCharacterContextJson(const FString& JsonPayload, FEdrathRestoredMemoryContext& OutContext);
+
+    /** Parses FastAPI HybridMemoryQueryResponse JSON into RRF-ranked hit structs. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Serialization")
+    bool ParseHybridMemoryQueryJson(const FString& JsonPayload, TArray<FEdrathHybridMemoryHit>& OutHits) const;
 
     /** Retrieves cached restored memory context for a character if already fetched this session. */
     UFUNCTION(BlueprintPure, Category="Edrath|MemoryAPI")
@@ -188,11 +302,18 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|MemoryAPI")
     FString ApiAuthToken = TEXT("edrath-dev-local-token");
 
+    /** Optional HMAC-SHA256 player-scope token transmitted as X-Player-Token for BOLA isolation. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|MemoryAPI")
+    FString PlayerScopeToken;
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|MemoryAPI")
     FOnMemoryContextRestoredSignature OnMemoryContextRestored;
 
     UPROPERTY(BlueprintAssignable, Category="Edrath|MemoryAPI")
     FOnMemorySyncCompletedSignature OnMemorySyncCompleted;
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|MemoryAPI|Graph")
+    FOnHybridMemoryQueriedSignature OnHybridMemoryQueried;
 
 private:
     TSharedRef<IHttpRequest, ESPMode::ThreadSafe> CreateAuthenticatedRequest(const FString& Verb, const FString& RoutePath) const;

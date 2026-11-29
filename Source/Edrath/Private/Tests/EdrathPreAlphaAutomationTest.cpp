@@ -3314,6 +3314,115 @@ bool FEdrathMemoryBridgeSerializationAndSyncTest::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathBiTemporalGraphAndRRFTest,
+    "Edrath.MemoryAPI.BiTemporalGraphAndRRFTest",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathBiTemporalGraphAndRRFTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UGameInstance* GameInstance = NewObject<UGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->Init();
+
+    UEdrathMemoryBridgeSubsystem* MemoryBridge = GameInstance->GetSubsystem<UEdrathMemoryBridgeSubsystem>();
+    TestNotNull(TEXT("UEdrathMemoryBridgeSubsystem must instantiate cleanly"), MemoryBridge);
+
+    if (MemoryBridge)
+    {
+        // 1. Validate Bi-Temporal Graph JSON Builder
+        const FString GraphJson = MemoryBridge->BuildTemporalGraphFactJson(
+            TEXT("VeylSanctumBridge"),
+            TEXT("BRIDGE_STATUS"),
+            TEXT("Destroyed"),
+            TEXT("Ilyra detonated the stone bridge in Chapter 3."),
+            3,
+            TEXT("PresentTimeline"),
+            0.98f);
+        TestTrue(TEXT("Graph JSON must encode subject"), GraphJson.Contains(TEXT("\"subject\":\"VeylSanctumBridge\"")));
+        TestTrue(TEXT("Graph JSON must encode chapter"), GraphJson.Contains(TEXT("\"chapter\":3")));
+        TestTrue(TEXT("Graph JSON must encode timeline_state"), GraphJson.Contains(TEXT("\"timeline_state\":\"PresentTimeline\"")));
+
+        // 2. Validate Hybrid RRF Query Response Parser
+        const FString MockQueryJson = TEXT(
+            "{"
+            "\"player_id\":\"temporal_hero\","
+            "\"query\":\"Veyl ravine bridge status\","
+            "\"as_of_chapter\":1,"
+            "\"timeline_state\":\"PresentTimeline\","
+            "\"total_candidates_evaluated\":4,"
+            "\"hits\":[{"
+                "\"source_type\":\"graph_edge\","
+                "\"identifier\":\"VeylSanctumBridge.BRIDGE_STATUS#1\","
+                "\"content\":\"[PresentTimeline Ch.1] VeylSanctumBridge BRIDGE_STATUS Intact\","
+                "\"rrf_score\":0.016393,"
+                "\"vector_score\":0.812,"
+                "\"lexical_score\":2.14,"
+                "\"chapter\":1,"
+                "\"timeline_state\":\"PresentTimeline\","
+                "\"is_active\":false"
+            "}]"
+            "}");
+
+        TArray<FEdrathHybridMemoryHit> Hits;
+        const bool bParsedQuery = MemoryBridge->ParseHybridMemoryQueryJson(MockQueryJson, Hits);
+        TestTrue(TEXT("Hybrid query payload must parse cleanly"), bParsedQuery);
+        TestEqual(TEXT("Parsed hit count must equal 1"), Hits.Num(), 1);
+        if (Hits.Num() == 1)
+        {
+            TestEqual(TEXT("Hit source type must match graph_edge"), Hits[0].SourceType, FString(TEXT("graph_edge")));
+            TestEqual(TEXT("Point-in-time Chapter 1 hit must parse chapter=1"), Hits[0].Chapter, 1);
+            TestFalse(TEXT("Superseded Chapter 1 edge must retain is_active=false"), Hits[0].bIsActive);
+            TestTrue(TEXT("RRF score must exceed zero"), Hits[0].RrfScore > 0.0f);
+        }
+
+        // 3. Validate Active Graph Edges Inside Character Context Deserialization
+        const FString MockCtxWithGraph = TEXT(
+            "{"
+            "\"player_id\":\"temporal_hero\","
+            "\"character_id\":\"Ilyra\","
+            "\"character_state\":{"
+                "\"character_id\":\"Ilyra\",\"loyalty\":80.0,\"suspicion\":12.0,"
+                "\"emotional_stance\":\"Devoted\",\"rolling_summary\":\"Allied across Veyl.\","
+                "\"updated_at\":\"2026-11-29T14:00:00Z\""
+            "},"
+            "\"recent_turns\":[],"
+            "\"world_facts\":[],"
+            "\"player_details\":[],"
+            "\"active_graph_edges\":[{"
+                "\"id\":2,\"subject\":\"Ilyra\",\"predicate\":\"ALLIED_WITH\","
+                "\"object_value\":\"Kael\",\"fact_summary\":\"Ilyra swore loyalty to Kael.\","
+                "\"timeline_state\":\"PresentTimeline\",\"valid_from_chapter\":3,"
+                "\"valid_to_chapter\":null,\"valid_at\":\"2026-11-29T14:00:00Z\","
+                "\"invalidated_at\":null,\"tx_recorded_at\":\"2026-11-29T14:00:00Z\","
+                "\"confidence\":1.0"
+            "}]"
+            "}");
+
+        FEdrathRestoredMemoryContext Context;
+        TestTrue(TEXT("Context JSON with active_graph_edges must parse"),
+            MemoryBridge->ParseCharacterContextJson(MockCtxWithGraph, Context));
+        TestEqual(TEXT("Active graph edge count must equal 1"), Context.ActiveGraphEdges.Num(), 1);
+        if (Context.ActiveGraphEdges.Num() == 1)
+        {
+            TestEqual(TEXT("Edge predicate must equal ALLIED_WITH"),
+                Context.ActiveGraphEdges[0].Predicate, FString(TEXT("ALLIED_WITH")));
+            TestEqual(TEXT("Edge valid_from_chapter must equal 3"),
+                Context.ActiveGraphEdges[0].ValidFromChapter, 3);
+        }
+    }
+
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
 
 
 

@@ -1,5 +1,6 @@
 #include "Narrative/EdrathMemoryBridgeSubsystem.h"
 #include "HttpModule.h"
+#include "GenericPlatform/GenericPlatformHttp.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
@@ -88,7 +89,9 @@ FString UEdrathMemoryBridgeSubsystem::BuildTurnRequestJson(
     const FString& Speaker,
     const FString& Utterance,
     float LoyaltyDelta,
-    float SuspicionDelta) const
+    float SuspicionDelta,
+    int32 Chapter,
+    const FString& TimelineState) const
 {
     TSharedRef<FJsonObject> RootObj = MakeShared<FJsonObject>();
     RootObj->SetStringField(TEXT("character_id"), CharacterId.ToString());
@@ -96,6 +99,32 @@ FString UEdrathMemoryBridgeSubsystem::BuildTurnRequestJson(
     RootObj->SetStringField(TEXT("utterance"), Utterance);
     RootObj->SetNumberField(TEXT("loyalty_delta"), FMath::Clamp(LoyaltyDelta, -100.0f, 100.0f));
     RootObj->SetNumberField(TEXT("suspicion_delta"), FMath::Clamp(SuspicionDelta, -100.0f, 100.0f));
+    RootObj->SetNumberField(TEXT("chapter"), FMath::Clamp(Chapter, 1, 1000));
+    RootObj->SetStringField(TEXT("timeline_state"), TimelineState.IsEmpty() ? TEXT("PresentTimeline") : TimelineState);
+
+    FString OutputJson;
+    const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutputJson);
+    FJsonSerializer::Serialize(RootObj, Writer);
+    return OutputJson;
+}
+
+FString UEdrathMemoryBridgeSubsystem::BuildTemporalGraphFactJson(
+    const FString& Subject,
+    const FString& Predicate,
+    const FString& ObjectValue,
+    const FString& FactSummary,
+    int32 Chapter,
+    const FString& TimelineState,
+    float Confidence) const
+{
+    TSharedRef<FJsonObject> RootObj = MakeShared<FJsonObject>();
+    RootObj->SetStringField(TEXT("subject"), Subject);
+    RootObj->SetStringField(TEXT("predicate"), Predicate);
+    RootObj->SetStringField(TEXT("object_value"), ObjectValue);
+    RootObj->SetStringField(TEXT("fact_summary"), FactSummary);
+    RootObj->SetNumberField(TEXT("chapter"), FMath::Clamp(Chapter, 1, 1000));
+    RootObj->SetStringField(TEXT("timeline_state"), TimelineState.IsEmpty() ? TEXT("PresentTimeline") : TimelineState);
+    RootObj->SetNumberField(TEXT("confidence"), FMath::Clamp(Confidence, 0.0f, 1.0f));
 
     FString OutputJson;
     const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutputJson);
@@ -147,6 +176,10 @@ TSharedRef<IHttpRequest, ESPMode::ThreadSafe> UEdrathMemoryBridgeSubsystem::Crea
     Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
     Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
     Request->SetHeader(TEXT("X-API-Key"), ApiAuthToken);
+    if (!PlayerScopeToken.IsEmpty())
+    {
+        Request->SetHeader(TEXT("X-Player-Token"), PlayerScopeToken);
+    }
     Request->SetTimeout(10.0f);
     return Request;
 }
@@ -157,7 +190,9 @@ bool UEdrathMemoryBridgeSubsystem::RecordCharacterConversationTurnAsync(
     const FString& Utterance,
     float LoyaltyDelta,
     float SuspicionDelta,
-    const FString& IdempotencyKey)
+    const FString& IdempotencyKey,
+    int32 Chapter,
+    const FString& TimelineState)
 {
     if (!IsServiceUrlSafe(ServiceBaseUrl) || CharacterId.IsNone() || Utterance.IsEmpty())
     {
@@ -170,7 +205,8 @@ bool UEdrathMemoryBridgeSubsystem::RecordCharacterConversationTurnAsync(
     {
         Request->SetHeader(TEXT("Idempotency-Key"), IdempotencyKey);
     }
-    Request->SetContentAsString(BuildTurnRequestJson(CharacterId, Speaker, Utterance, LoyaltyDelta, SuspicionDelta));
+    Request->SetContentAsString(BuildTurnRequestJson(
+        CharacterId, Speaker, Utterance, LoyaltyDelta, SuspicionDelta, Chapter, TimelineState));
 
     TWeakObjectPtr<UEdrathMemoryBridgeSubsystem> WeakSelf(this);
     PendingRequests.Add(Request);
@@ -250,6 +286,99 @@ bool UEdrathMemoryBridgeSubsystem::SavePlayerDetailAsync(
             const int32 Code = RespPtr.IsValid() ? RespPtr->GetResponseCode() : 0;
             const bool bOk = bConnectedSuccessfully && (Code >= 200 && Code < 300);
             WeakSelf->OnMemorySyncCompleted.Broadcast(bOk, Code, TEXT("SavePlayerDetail"));
+        });
+
+    return Request->ProcessRequest();
+}
+
+bool UEdrathMemoryBridgeSubsystem::SyncTemporalGraphFactAsync(
+    const FString& Subject,
+    const FString& Predicate,
+    const FString& ObjectValue,
+    const FString& FactSummary,
+    int32 Chapter,
+    const FString& TimelineState,
+    float Confidence)
+{
+    if (!IsServiceUrlSafe(ServiceBaseUrl) || Subject.IsEmpty() || Predicate.IsEmpty() || ObjectValue.IsEmpty())
+    {
+        return false;
+    }
+
+    const FString Route = FString::Printf(TEXT("/api/v1/memory/%s/graph-facts"), *ActivePlayerId);
+    TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = CreateAuthenticatedRequest(TEXT("PUT"), Route);
+    Request->SetContentAsString(BuildTemporalGraphFactJson(
+        Subject, Predicate, ObjectValue, FactSummary, Chapter, TimelineState, Confidence));
+
+    TWeakObjectPtr<UEdrathMemoryBridgeSubsystem> WeakSelf(this);
+    PendingRequests.Add(Request);
+    Request->OnProcessRequestComplete().BindLambda(
+        [WeakSelf](FHttpRequestPtr ReqPtr, FHttpResponsePtr RespPtr, bool bConnectedSuccessfully)
+        {
+            if (!WeakSelf.IsValid())
+            {
+                return;
+            }
+            WeakSelf->PendingRequests.Remove(ReqPtr);
+            const int32 Code = RespPtr.IsValid() ? RespPtr->GetResponseCode() : 0;
+            const bool bOk = bConnectedSuccessfully && (Code >= 200 && Code < 300);
+            WeakSelf->OnMemorySyncCompleted.Broadcast(bOk, Code, TEXT("SyncTemporalGraphFact"));
+        });
+
+    return Request->ProcessRequest();
+}
+
+bool UEdrathMemoryBridgeSubsystem::QueryBiTemporalMemoryAsync(
+    const FString& QueryText,
+    int32 AsOfChapter,
+    const FString& TimelineStateFilter,
+    bool bIncludeHistorical,
+    int32 TopK)
+{
+    if (!IsServiceUrlSafe(ServiceBaseUrl) || QueryText.IsEmpty())
+    {
+        return false;
+    }
+
+    FString Route = FString::Printf(
+        TEXT("/api/v1/memory/%s/query?q=%s&top_k=%d"),
+        *ActivePlayerId,
+        *FGenericPlatformHttp::UrlEncode(QueryText),
+        FMath::Clamp(TopK, 1, 50));
+
+    if (AsOfChapter > 0)
+    {
+        Route += FString::Printf(TEXT("&as_of_chapter=%d"), AsOfChapter);
+    }
+    if (!TimelineStateFilter.IsEmpty())
+    {
+        Route += FString::Printf(TEXT("&timeline_state=%s"), *FGenericPlatformHttp::UrlEncode(TimelineStateFilter));
+    }
+    if (bIncludeHistorical)
+    {
+        Route += TEXT("&include_historical=true");
+    }
+
+    TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = CreateAuthenticatedRequest(TEXT("GET"), Route);
+    TWeakObjectPtr<UEdrathMemoryBridgeSubsystem> WeakSelf(this);
+    PendingRequests.Add(Request);
+
+    Request->OnProcessRequestComplete().BindLambda(
+        [WeakSelf, QueryText](FHttpRequestPtr ReqPtr, FHttpResponsePtr RespPtr, bool bConnectedSuccessfully)
+        {
+            if (!WeakSelf.IsValid())
+            {
+                return;
+            }
+            WeakSelf->PendingRequests.Remove(ReqPtr);
+
+            TArray<FEdrathHybridMemoryHit> Hits;
+            bool bSuccess = false;
+            if (bConnectedSuccessfully && RespPtr.IsValid() && RespPtr->GetResponseCode() == 200)
+            {
+                bSuccess = WeakSelf->ParseHybridMemoryQueryJson(RespPtr->GetContentAsString(), Hits);
+            }
+            WeakSelf->OnHybridMemoryQueried.Broadcast(QueryText, bSuccess, Hits);
         });
 
     return Request->ProcessRequest();
@@ -393,7 +522,91 @@ bool UEdrathMemoryBridgeSubsystem::ParseCharacterContextJson(
         }
     }
 
+    const TArray<TSharedPtr<FJsonValue>>* EdgesArray = nullptr;
+    if (RootObj->TryGetArrayField(TEXT("active_graph_edges"), EdgesArray) && EdgesArray)
+    {
+        for (const TSharedPtr<FJsonValue>& Val : *EdgesArray)
+        {
+            const TSharedPtr<FJsonObject> EdgeObj = Val.IsValid() ? Val->AsObject() : nullptr;
+            if (EdgeObj.IsValid())
+            {
+                FEdrathTemporalGraphEdge Edge;
+                EdgeObj->TryGetStringField(TEXT("subject"), Edge.Subject);
+                EdgeObj->TryGetStringField(TEXT("predicate"), Edge.Predicate);
+                EdgeObj->TryGetStringField(TEXT("object_value"), Edge.ObjectValue);
+                EdgeObj->TryGetStringField(TEXT("fact_summary"), Edge.FactSummary);
+                EdgeObj->TryGetStringField(TEXT("timeline_state"), Edge.TimelineState);
+                EdgeObj->TryGetNumberField(TEXT("valid_from_chapter"), Edge.ValidFromChapter);
+                int32 ValidTo = 0;
+                if (EdgeObj->TryGetNumberField(TEXT("valid_to_chapter"), ValidTo))
+                {
+                    Edge.ValidToChapter = ValidTo;
+                }
+                double ConfVal = 1.0;
+                EdgeObj->TryGetNumberField(TEXT("confidence"), ConfVal);
+                Edge.Confidence = static_cast<float>(ConfVal);
+                OutContext.ActiveGraphEdges.Add(Edge);
+            }
+        }
+    }
+
     CachedCharacterContexts.Add(OutContext.CharacterId, OutContext);
+    return true;
+}
+
+bool UEdrathMemoryBridgeSubsystem::ParseHybridMemoryQueryJson(
+    const FString& JsonPayload,
+    TArray<FEdrathHybridMemoryHit>& OutHits) const
+{
+    OutHits.Reset();
+
+    TSharedPtr<FJsonObject> RootObj;
+    const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(JsonPayload);
+    if (!FJsonSerializer::Deserialize(Reader, RootObj) || !RootObj.IsValid())
+    {
+        return false;
+    }
+
+    const TArray<TSharedPtr<FJsonValue>>* HitsArray = nullptr;
+    if (!RootObj->TryGetArrayField(TEXT("hits"), HitsArray) || !HitsArray)
+    {
+        return false;
+    }
+
+    for (const TSharedPtr<FJsonValue>& Val : *HitsArray)
+    {
+        const TSharedPtr<FJsonObject> HitObj = Val.IsValid() ? Val->AsObject() : nullptr;
+        if (!HitObj.IsValid())
+        {
+            continue;
+        }
+
+        FEdrathHybridMemoryHit Hit;
+        HitObj->TryGetStringField(TEXT("source_type"), Hit.SourceType);
+        HitObj->TryGetStringField(TEXT("identifier"), Hit.Identifier);
+        HitObj->TryGetStringField(TEXT("content"), Hit.Content);
+
+        double RrfVal = 0.0;
+        double VecVal = 0.0;
+        double LexVal = 0.0;
+        HitObj->TryGetNumberField(TEXT("rrf_score"), RrfVal);
+        HitObj->TryGetNumberField(TEXT("vector_score"), VecVal);
+        HitObj->TryGetNumberField(TEXT("lexical_score"), LexVal);
+        Hit.RrfScore = static_cast<float>(RrfVal);
+        Hit.VectorScore = static_cast<float>(VecVal);
+        Hit.LexicalScore = static_cast<float>(LexVal);
+
+        int32 ChapterVal = 0;
+        if (HitObj->TryGetNumberField(TEXT("chapter"), ChapterVal))
+        {
+            Hit.Chapter = ChapterVal;
+        }
+        HitObj->TryGetStringField(TEXT("timeline_state"), Hit.TimelineState);
+        HitObj->TryGetBoolField(TEXT("is_active"), Hit.bIsActive);
+
+        OutHits.Add(Hit);
+    }
+
     return true;
 }
 

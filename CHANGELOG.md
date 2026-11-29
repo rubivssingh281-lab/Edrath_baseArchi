@@ -10,6 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.18.0] - 2026-11-29
+
+### Added & Optimized
+- **Bi-Temporal Knowledge Graph + Hybrid BM25/Dense RRF Retrieval (`Services/MemoryAPI/`)**:
+  - Added `TemporalMemoryEdge` ORM model (`temporal_memory_edges`) tracking both **Valid Time** (`valid_from_chapter`, `valid_to_chapter`, `valid_at`, `invalidated_at`) and **Transaction Time** (`tx_recorded_at`) scoped by `timeline_state` (`PresentTimeline`, `RejectedTimeline`), delivering non-destructive contradiction resolution instead of overwriting history.
+  - Added deterministic 128-dim L2-normalized semantic vectorizer + BM25 lexical matcher + Reciprocal Rank Fusion (`rank_with_hybrid_rrf`, $k=60$, $w_{\text{vec}}=0.55, w_{\text{lex}}=0.45$) in `Services/MemoryAPI/app/services/hybrid_rag.py`.
+  - Exposed `PUT /api/v1/memory/{player_id}/graph-facts` and `GET /api/v1/memory/{player_id}/query` (supporting `as_of_chapter`, `timeline_state`, `include_historical`, `top_k`) plus non-blocking `BackgroundTasks` triple extraction on `POST /turns` (committing the turn Unit of Work prior to task execution to prevent SQLite WAL lock contention).
+  - Hardened `/readyz` to use dependency-injected `AsyncSession` (`get_db`), added `PRAGMA busy_timeout=5000`, and introduced HMAC-SHA256 player-scoped capability tokens (`X-Player-Token` via `mint_player_scope_token` / `verify_player_scope_token`) returning HTTP `403` on cross-player BOLA access.
+- **UE5 Bi-Temporal Bridge Upgrade (`UEdrathMemoryBridgeSubsystem`)**:
+  - Added `FEdrathTemporalGraphEdge`, `FEdrathHybridMemoryHit`, `SyncTemporalGraphFactAsync`, `QueryBiTemporalMemoryAsync`, `BuildTemporalGraphFactJson`, `ParseHybridMemoryQueryJson`, `OnHybridMemoryQueried`, optional `X-Player-Token` header forwarding, and `FEdrathBiTemporalGraphAndRRFTest`.
+
 ## [0.17.0] - 2026-11-29
 
 ### Added
