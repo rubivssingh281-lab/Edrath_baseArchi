@@ -50,6 +50,10 @@ AsyncSessionLocal: async_sessionmaker[AsyncSession] = async_sessionmaker(
 
 async def init_db() -> None:
     """Creates database schema tables cleanly on application startup."""
+    import importlib
+
+    importlib.import_module("app.models.memory")
+    importlib.import_module("app.models.telemetry")
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
