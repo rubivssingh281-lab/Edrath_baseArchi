@@ -68,6 +68,7 @@
 #include "Narrative/EdrathMemoryBridgeSubsystem.h"
 #include "Narrative/MemoryReconstructionAnchor.h"
 #include "Core/EdrathGameModeBase.h"
+#include "Core/EdrathNetworkUtils.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -3590,6 +3591,85 @@ bool FEdrathTelemetryHttpAndGameModeActTest::RunTest(const FString&)
             TestTrue(TEXT("Batch JSON encodes 2 structured event objects"),
                 ParsedBatch->TryGetArrayField(TEXT("events"), EvArr) && EvArr && EvArr->Num() == 2);
         }
+    }
+
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathSystemOptimizationRegressionTest,
+    "Edrath.Core.SystemOptimizationRegressionTest",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathSystemOptimizationRegressionTest::RunTest(const FString&)
+{
+    // 1. Validate Hardened SSRF URL Guards in FEdrathNetworkUtils
+    TestTrue(TEXT("Valid localhost URL must pass SSRF guard"),
+        FEdrathNetworkUtils::IsServiceUrlSafe(TEXT("http://127.0.0.1:8000")));
+    TestFalse(TEXT("Embedded userinfo credentials must be rejected by SSRF guard"),
+        FEdrathNetworkUtils::IsServiceUrlSafe(TEXT("http://attacker@127.0.0.1:8000/api")));
+    TestFalse(TEXT("Wildcard 0.0.0.0 bind address must be rejected"),
+        FEdrathNetworkUtils::IsServiceUrlSafe(TEXT("http://0.0.0.0:8000")));
+    TestFalse(TEXT("Link-local 169.254.x.x range must be rejected"),
+        FEdrathNetworkUtils::IsServiceUrlSafe(TEXT("http://169.254.10.20/secret")));
+
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UGameInstance* GameInstance = NewObject<UGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->Init();
+
+    // 2. Verify Idle Tick Dormancy on BeliefBuildingActor & InteriorTransitionVolume
+    ABeliefBuildingActor* Shrine = TestWorld->SpawnActor<ABeliefBuildingActor>();
+    AEdrathInteriorTransitionVolume* Volume = TestWorld->SpawnActor<AEdrathInteriorTransitionVolume>();
+    TestNotNull(TEXT("BeliefBuildingActor spawns cleanly"), Shrine);
+    TestNotNull(TEXT("InteriorTransitionVolume spawns cleanly"), Volume);
+
+    if (Shrine && Volume)
+    {
+        TestFalse(TEXT("BeliefBuildingActor starts dormant with Tick disabled when manifested"),
+            Shrine->IsActorTickEnabled());
+        TestFalse(TEXT("InteriorTransitionVolume starts dormant with Tick disabled outside interior"),
+            Volume->IsActorTickEnabled());
+
+        Shrine->BuildingBeliefTag = EdrathGameplayTags::Act2;
+        Shrine->EvaluateBeliefExistence(EdrathGameplayTags::Act2, 0.0f);
+        TestTrue(TEXT("BeliefBuildingActor enables Tick cleanly when dissolve starts"),
+            Shrine->IsActorTickEnabled());
+
+        Shrine->Tick(5.0f);
+        TestFalse(TEXT("BeliefBuildingActor disables Tick once dissolve converges"),
+            Shrine->IsActorTickEnabled());
+    }
+
+    // 3. Verify Zero-Scan Registered APossibilityShiftActor + BlackClockComponent Dormancy
+    AKaelCharacter* Kael = TestWorld->SpawnActor<AKaelCharacter>();
+    APossibilityShiftActor* ShiftActor = TestWorld->SpawnActor<APossibilityShiftActor>();
+    TestNotNull(TEXT("Kael spawns cleanly"), Kael);
+    TestNotNull(TEXT("PossibilityShiftActor spawns cleanly"), ShiftActor);
+
+    if (Kael && ShiftActor && Kael->BlackClockComponent)
+    {
+        TestTrue(TEXT("PossibilityShiftActor registers into global weak registry on BeginPlay"),
+            APossibilityShiftActor::GetRegisteredShiftActors().Num() >= 1);
+
+        Kael->BlackClockComponent->TogglePossibilityShift(EEdrathRegion::Veyl);
+        TestEqual(TEXT("BlackClock shift updates nearby PossibilityShiftActor without world scan"),
+            ShiftActor->GetCurrentActorTimelineState(), ETimelineState::RejectedTimeline);
+        TestTrue(TEXT("BlackClockComponent enables Tick while in RejectedTimeline"),
+            Kael->BlackClockComponent->IsComponentTickEnabled());
+
+        // Restore stability to full in PresentTimeline -> Tick must return dormant
+        Kael->BlackClockComponent->TogglePossibilityShift(EEdrathRegion::Veyl);
+        Kael->BlackClockComponent->SetClockStability(100.0f);
+        TestFalse(TEXT("BlackClockComponent goes dormant when PresentTimeline stability is full"),
+            Kael->BlackClockComponent->IsComponentTickEnabled());
     }
 
     TestWorld->DestroyWorld(false);

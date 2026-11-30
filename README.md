@@ -65,6 +65,7 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 23** | **Atomic Save-Cloud Snapshot Sync, Rootless Docker & Full-Stack CI** | `Services/MemoryAPI/Dockerfile`, `docker-compose.yml`, `UEdrathSaveSubsystem`, `.github/workflows/ue5-syntax-and-test-check.yml` | `test_atomic_save_snapshot_sync_and_session_token_endpoint`, GitHub Actions `validate` & `validate-memory-api` |
 | **Phase 24** | **Black Clock & Side-Quest Scanner Interactables + Campaign Act Orchestrator** | `AMemoryReconstructionAnchor`, `AMemoryAnchorActor`, `AHouseWithOneMoreRoomActor`, `AEdrathGameModeBase` | `FEdrathMemoryAnchorsAndInteractionTest` |
 | **Phase 25** | **Escape-Safe HTTP Telemetry Pipeline, Playtest Hotspot Analytics & Validator Parity** | `UEdrathTelemetrySubsystem`, `Services/MemoryAPI/app/api/v1/endpoints/telemetry.py`, `Scripts/ValidateProjectIntegrity.ps1` | `test_telemetry_api.py`, `FEdrathTelemetryHttpAndGameModeActTest` |
+| **Phase 26** | **Full-Stack Performance Optimization (LRU RRF, SQL Push-Down, Tick Dormancy & Branchless HLSL)** | `FEdrathNetworkUtils`, `Services/MemoryAPI/app/services/hybrid_rag.py`, `Shaders/*.usf` | `pytest` (`12 passed`), `ruff` (`UP,PERF,SIM,I`), `FEdrathSystemOptimizationRegressionTest` |
 
 ---
 
@@ -1904,3 +1905,17 @@ The final world-interaction completion, playtest telemetry ingestion & instabili
 | **3** | `feat(telemetry-campaign): add escape-safe JSON telemetry HTTP dispatch, Act orchestrator & Quest logging` | `UEdrathTelemetrySubsystem` (`FJsonSerializer` + `FHttpModule` + SSRF guard), `AEdrathGameModeBase::TransitionToAct`, `UEdrathQuestSubsystem` |
 | **4** | `ci(test): add automation/API validators, deduplicate HUD test, and add World/Telemetry E2E tests` | `Scripts/ValidateProjectIntegrity.ps1` Checks #9–#10, deduplicated `FEdrathHUDAndForensicUIVerificationTest`, `FEdrathMemoryAnchorsAndInteractionTest`, `FEdrathTelemetryHttpAndGameModeActTest` |
 | **5** | `docs(release): finalize Stage 4 changelog, README milestone log & Telemetry API docs` | `CHANGELOG.md` (`[0.20.0]`), `README.md`, `Services/MemoryAPI/README.md` |
+
+---
+
+## 16. Stage 5 — Repo-Wide Performance, Tick Dormancy, Network DRY & Shader ALU Optimization Milestone
+
+The end-to-end codebase optimization sweep across Python FastAPI, UE5 C++ subsystems, world actors, and HLSL shaders is packaged into **5 sequential commits**:
+
+| Commit # | Conventional Commit Scope | Optimizations Delivered |
+| :---: | :--- | :--- |
+| **1** | `perf(api): add LRU embedding cache, SQL telemetry push-down, GZip middleware & SQLite WAL page cache` | `@lru_cache(2048)` vectorization, `Counter` BM25, SQL `GROUP BY` telemetry push-down, `GZipMiddleware`, `PRAGMA cache_size=-16000`, strict Ruff `PERF,SIM,UP,I` |
+| **2** | `refactor(net-perf): unify SSRF/HTTP helper, GZip Accept-Encoding & non-shrinking ring buffers` | `FEdrathNetworkUtils` shared SSRF/HTTP builder, `EAllowShrinking::No` reserved queues in `UEdrathTelemetrySubsystem` & `UEdrathMemoryBridgeSubsystem` |
+| **3** | `perf(ue5): eliminate idle actor ticks, world-wide shift scans, roof mesh lookups & culling allocs` | Tick dormancy (`BeliefBuilding`, `TransitionVolume`, `BlackClock`), weak `PossibilityShiftActor` registry, cached `CachedRoofMeshes`, `IslandSpawner` `4 Hz` threshold culling, `TerrainIK` `30 Hz` & `SliceDirector` `10 Hz` cadences |
+| **4** | `perf(shaders): remove dynamic HLSL dissolve branch and replace pow() with fast ALU chains` | Branchless `PossibilityDissolve.usf`, cube/quartic multiplies in `MemoryEchoGhost.usf`, scalarized blends in `PackedRGBACustomizer.usf` |
+| **5** | `test(perf-docs): add optimization regression suite, update CHANGELOG/README & verify full stack` | `FEdrathSystemOptimizationRegressionTest`, `CHANGELOG.md` (`[0.21.0]`), `README.md` Phase 26 & Stage 5 milestone log |

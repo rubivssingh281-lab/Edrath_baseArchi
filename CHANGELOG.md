@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.21.0] - 2026-11-30
+
+### Optimized (Full-Stack Performance, Security & GPU Efficiency Pass)
+- **FastAPI Backend (`Services/MemoryAPI/`)**:
+  - Added `@lru_cache(maxsize=2048)` (`embed_text_cached`) and `Counter`/precomputed-IDF BM25 scoring in `app/services/hybrid_rag.py` and `MemoryService.query_hybrid_memory`, eliminating redundant per-query hashing and $O(Q \cdot L)$ scans.
+  - Replaced full-table telemetry fetches in `fetch_telemetry_summary` with SQL push-down `GROUP BY` / `COUNT(DISTINCT)` aggregations and targeted type filtering.
+  - Added `PRAGMA cache_size=-16000;` & `PRAGMA temp_store=MEMORY;`, `GZipMiddleware(minimum_size=512)`, `X-Process-Time-Ms` / `nosniff` / `no-store` middleware, global RFC 9457 `500` handler, and strict Ruff `UP,PERF,SIM,I` linting.
+- **UE5 Runtime, Network DRY & GPU Shaders**:
+  - Extracted shared SSRF URL defense (`FEdrathNetworkUtils` rejecting credentials-in-URL, `0.0.0.0`, and `169.254.*`) + `Accept-Encoding: gzip` + pre-reserved non-shrinking ring buffers (`EventQueue`, `ActionHistoryBuffer`).
+  - Eliminated idle frame ticking via event-driven tick dormancy (`ABeliefBuildingActor`, `AEdrathInteriorTransitionVolume` + cached `CachedRoofMeshes` + `EndPlay` overlap unbinding, `UBlackClockComponent` + zero-scan weak `APossibilityShiftActor` registry, `AUnwrittenIslandSpawner` movement-threshold `DistSquared` culling, `UKaelTerrainAdaptationComponent` 30 Hz interval + subsystem cache, `AAct1PreAlphaSliceDirector` 10 Hz cadence).
+  - Optimized HLSL shaders (`PossibilityDissolve.usf`, `MemoryEchoGhost.usf`, `PackedRGBACustomizer.usf`) to remove SIMD warp-divergent dynamic `if` branching and transcendental `pow()` calls.
+  - Added `FEdrathSystemOptimizationRegressionTest` in `EdrathPreAlphaAutomationTest.cpp`.
+
 ## [0.20.0] - 2026-11-30
 
 ### Added & Fixed (Phases 24–25 Interactables, Live HTTP Telemetry & Validator Hardening)
