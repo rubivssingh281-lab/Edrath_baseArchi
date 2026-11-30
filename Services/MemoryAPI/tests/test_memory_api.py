@@ -460,3 +460,6 @@ async def test_atomic_save_snapshot_sync_and_session_token_endpoint(
     assert ctx["character_state"]["emotional_stance"] == "Devoted"
     assert any(d["detail_key"] == "campaign_checkpoint" for d in ctx["player_details"])
     assert any(e["object_value"] == "Broken" for e in ctx["active_graph_edges"])
+    assert ctx_resp.headers["x-content-type-options"] == "nosniff"
+    assert ctx_resp.headers["cache-control"] == "no-store"
+    assert float(ctx_resp.headers["x-process-time-ms"]) >= 0.0

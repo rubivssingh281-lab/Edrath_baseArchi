@@ -1,10 +1,12 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import json
 import math
 import re
+from collections import Counter
+from dataclasses import dataclass
+from functools import lru_cache
 
 EMBEDDING_DIM = 128
 RRF_K = 60
@@ -66,20 +68,21 @@ def tokenize_for_retrieval(text: str) -> list[str]:
     """Extracts normalized lowercase word tokens plus morphological prefixes/char 3-grams."""
     words = _TOKEN_RE.findall(text.lower())
     features: list[str] = list(words)
-    for idx in range(len(words) - 1):
-        features.append(f"{words[idx]}_{words[idx + 1]}")
+    if len(words) > 1:
+        features.extend(f"{words[idx]}_{words[idx + 1]}" for idx in range(len(words) - 1))
     for word in words:
         if len(word) >= 4:
             features.extend(f"#{word[i : i + 3]}" for i in range(len(word) - 2))
     return features
 
 
-def embed_text(text: str) -> list[float]:
-    """Computes deterministic 128-dim L2-normalized feature-hashed semantic vector."""
+@lru_cache(maxsize=2048)
+def embed_text_cached(text: str) -> tuple[float, ...]:
+    """Computes and caches deterministic 128-dim L2-normalized semantic vector."""
     vector = [0.0] * EMBEDDING_DIM
     tokens = tokenize_for_retrieval(text)
     if not tokens:
-        return vector
+        return tuple(vector)
 
     for token in tokens:
         digest = hashlib.blake2b(token.encode("utf-8"), digest_size=8).digest()
@@ -92,8 +95,13 @@ def embed_text(text: str) -> list[float]:
 
     norm = math.sqrt(sum(v * v for v in vector))
     if norm <= 1e-12:
-        return vector
-    return [round(v / norm, 6) for v in vector]
+        return tuple(vector)
+    return tuple(round(v / norm, 6) for v in vector)
+
+
+def embed_text(text: str) -> list[float]:
+    """Returns mutable list representation of deterministic 128-dim L2-normalized vector."""
+    return list(embed_text_cached(text))
 
 
 def encode_embedding(vector: list[float]) -> str:
@@ -102,7 +110,7 @@ def encode_embedding(vector: list[float]) -> str:
 
 
 def decode_embedding(payload: str, fallback_text: str) -> tuple[float, ...]:
-    """Deserializes stored embedding vector with safe fallback computation."""
+    """Deserializes stored embedding vector with LRU-cached fallback computation."""
     if payload:
         try:
             loaded = json.loads(payload)
@@ -110,7 +118,7 @@ def decode_embedding(payload: str, fallback_text: str) -> tuple[float, ...]:
                 return tuple(float(x) for x in loaded)
         except (ValueError, TypeError):
             pass
-    return tuple(embed_text(fallback_text))
+    return embed_text_cached(fallback_text)
 
 
 def cosine_similarity(vec_a: tuple[float, ...], vec_b: tuple[float, ...]) -> float:
@@ -132,16 +140,28 @@ def rank_with_hybrid_rrf(
     if not candidates:
         return []
 
-    query_vec = tuple(embed_text(query))
+    query_vec = embed_text_cached(query)
     query_words = _TOKEN_RE.findall(query.lower())
-    corpus_word_lists = [_TOKEN_RE.findall(c.content.lower()) for c in candidates]
-    doc_count = len(candidates)
-    avg_len = max(1.0, sum(len(words) for words in corpus_word_lists) / doc_count)
+    unique_query_words = tuple(dict.fromkeys(query_words))
 
-    # Compute document frequencies for BM25 IDF weights across query terms
-    df: dict[str, int] = {}
-    for q_word in set(query_words):
-        df[q_word] = sum(1 for doc_words in corpus_word_lists if q_word in doc_words)
+    doc_counters: list[Counter[str]] = []
+    doc_lengths: list[int] = []
+    total_len = 0
+    for cand in candidates:
+        words = _TOKEN_RE.findall(cand.content.lower())
+        doc_len = max(1, len(words))
+        total_len += doc_len
+        doc_lengths.append(doc_len)
+        doc_counters.append(Counter(words))
+
+    doc_count = len(candidates)
+    avg_len = max(1.0, total_len / doc_count)
+
+    # Precompute BM25 IDF weights once per unique query term across corpus
+    idf_map: dict[str, float] = {}
+    for q_word in unique_query_words:
+        term_df = sum(1 for counts in doc_counters if q_word in counts)
+        idf_map[q_word] = math.log(1.0 + (doc_count - term_df + 0.5) / (term_df + 0.5))
 
     raw_scores: list[tuple[int, float, float]] = []
     k1 = 1.5
@@ -149,18 +169,15 @@ def rank_with_hybrid_rrf(
 
     for idx, candidate in enumerate(candidates):
         vec_sim = cosine_similarity(query_vec, candidate.embedding)
-        doc_words = corpus_word_lists[idx]
-        doc_len = max(1, len(doc_words))
+        counts = doc_counters[idx]
+        doc_len = doc_lengths[idx]
+        len_norm = 1.0 - b + b * (doc_len / avg_len)
 
         bm25 = 0.0
         for q_word in query_words:
-            tf = doc_words.count(q_word)
-            if tf == 0:
-                continue
-            term_df = df.get(q_word, 0)
-            idf = math.log(1.0 + (doc_count - term_df + 0.5) / (term_df + 0.5))
-            denom = tf + k1 * (1.0 - b + b * (doc_len / avg_len))
-            bm25 += idf * (tf * (k1 + 1.0)) / denom
+            tf = counts.get(q_word, 0)
+            if tf > 0:
+                bm25 += idf_map[q_word] * (tf * (k1 + 1.0)) / (tf + k1 * len_norm)
 
         raw_scores.append((idx, vec_sim, bm25))
 

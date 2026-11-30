@@ -126,3 +126,72 @@ async def test_telemetry_validation_and_bola_isolation(
         headers={"X-Player-Token": scoped_token},
     )
     assert forbidden_resp.status_code == 403
+
+
+async def test_telemetry_sql_pushdown_multi_session_summary(
+    telemetry_client: AsyncClient,
+) -> None:
+    # Session A: 2 non-hotspot NarrativeChoice rows + 1 hotspot
+    await telemetry_client.post(
+        "/api/v1/telemetry/multi_tester/batches",
+        json={
+            "session_id": "sess_alpha",
+            "chapter": 1,
+            "events": [
+                {
+                    "event_type": "NarrativeChoice",
+                    "event_name": "C1",
+                    "payload": {"choice": "A"},
+                    "timestamp_seconds": 1.0,
+                },
+                {
+                    "event_type": "CrashBreadcrumb",
+                    "event_name": "B1",
+                    "payload": {"msg": "ok"},
+                    "timestamp_seconds": 2.0,
+                },
+                {
+                    "event_type": "ClockInstability",
+                    "event_name": "SpikeA",
+                    "payload": {"region": 3, "amount": 12.0},
+                    "timestamp_seconds": 3.0,
+                },
+            ],
+        },
+    )
+    # Session B: 1 Ending + 1 higher instability region
+    await telemetry_client.post(
+        "/api/v1/telemetry/multi_tester/batches",
+        json={
+            "session_id": "sess_beta",
+            "chapter": 5,
+            "events": [
+                {
+                    "event_type": "ClockInstability",
+                    "event_name": "SpikeB",
+                    "payload": {"region": 5, "amount": 35.0},
+                    "timestamp_seconds": 4.0,
+                },
+                {
+                    "event_type": "EndingReached",
+                    "event_name": "Mortal",
+                    "payload": {"ending": 3},
+                    "timestamp_seconds": 5.0,
+                },
+            ],
+        },
+    )
+
+    resp = await telemetry_client.get("/api/v1/telemetry/multi_tester/summary")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total_events"] == 5
+    assert data["distinct_sessions"] == 2
+    assert data["counts_by_type"] == {
+        "NarrativeChoice": 1,
+        "CrashBreadcrumb": 1,
+        "ClockInstability": 2,
+        "EndingReached": 1,
+    }
+    assert data["instability_hotspots"][0]["region"] == 5
+    assert data["instability_hotspots"][1]["region"] == 3
