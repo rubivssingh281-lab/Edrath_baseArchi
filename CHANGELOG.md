@@ -10,6 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.20.0] - 2026-11-30
+
+### Added & Fixed (Phases 24–25 Interactables, Live HTTP Telemetry & Validator Hardening)
+- **Full World & Black Clock Interaction Parity (`Phase 24`)**:
+  - Implemented `IEdrathInteractableInterface` across `AMemoryReconstructionAnchor`, `AMemoryAnchorActor`, and `AHouseWithOneMoreRoomActor`, hooking reconstructed memories and final chamber unlocks into `UEdrathNarrativeSubsystem` and `UEdrathTelemetrySubsystem`.
+- **End-to-End Escape-Safe Telemetry HTTP & Analytics Pipeline (`Phase 25`)**:
+  - Upgraded `UEdrathTelemetrySubsystem` to serialize payloads safely via Unreal `FJsonSerializer`, enforce SSRF filtering (`IsTelemetryUrlSafe`), and asynchronously dispatch session telemetry batches (`DispatchTelemetryBatchAsync`) with `Deinitialize()` cancellation.
+  - Added `TelemetryEventRecord`, `POST /api/v1/telemetry/{player_id}/batches`, and `GET /api/v1/telemetry/{player_id}/summary` in `Services/MemoryAPI/` aggregating choice counts, ending distributions, and per-region Black Clock instability hotspots (`tests/test_telemetry_api.py`).
+  - Extended `AEdrathGameModeBase` (`TransitionToAct`, `SaveCampaignCheckpoint`) and `UEdrathQuestSubsystem` (`ResolveQuest` telemetry emission).
+  - Hardened `Scripts/ValidateProjectIntegrity.ps1` (automation test collision detection + `Services/MemoryAPI/` DB artifact hygiene) — surfacing and deduplicating a pre-existing duplicate `FEdrathHUDAndForensicUIVerificationTest` definition in `EdrathPreAlphaAutomationTest.cpp`.
+
 ## [0.19.0] - 2026-11-29
 
 ### Added & Integrated (Phases 22–23 Complete Memory-World-CI Loop)

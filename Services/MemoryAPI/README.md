@@ -35,6 +35,13 @@ docker compose up --build -d
 | `GET` | `/{player_id}/context/{character_id}` | Fetch cross-session restoration packet (relationship, summary, turns, facts, graph edges) |
 | `DELETE` | `/{player_id}/characters/{character_id}` | Reset episodic turns & relationship state for a character |
 
+## Telemetry Endpoints (`/api/v1/telemetry`)
+
+| Method | Path | Purpose |
+| :--- | :--- | :--- |
+| `POST` | `/{player_id}/batches` | Ingest a bounded batch of playtest telemetry events (`NarrativeChoice`, `MemoryMutation`, `ClockInstability`, `EndingReached`, `CrashBreadcrumb`) |
+| `GET` | `/{player_id}/summary` | Return event counts by type, ending distributions & ranked Black Clock instability hotspots |
+
 ## Run Tests & Linter
 
 ```powershell

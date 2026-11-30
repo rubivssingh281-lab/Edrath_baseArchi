@@ -18,7 +18,7 @@ git clone https://github.com/rubivssingh281-lab/Edrath_baseArchi.git
 cd Edrath_baseArchi
 
 # Run the 1-click universal setup script (installs C++20, .NET 8, Java 17 for Mobile, Vulkan, and pulls LFS assets)
-chmod +x setup.sh && ./setup.sh
+chmod +x Scripts/SetupLaptopEnvironment.sh && ./Scripts/SetupLaptopEnvironment.sh
 ```
 
 For native Windows PowerShell:
@@ -63,6 +63,8 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 21** | **Bi-Temporal Knowledge Graph, Hybrid BM25+Vector RRF & Player-Scoped HMAC Auth** | `TemporalMemoryEdge`, `Services/MemoryAPI/app/services/hybrid_rag.py`, `UEdrathMemoryBridgeSubsystem` | `test_memory_api.py`, `FEdrathBiTemporalGraphAndRRFTest` |
 | **Phase 22** | **Narrative-Dialogue Closed Loop & Ashen Expanse NPC Agency** | `UEdrathNarrativeSubsystem`, `UMemoryDialogueWidget`, `AAshenNPCCharacter` | `FEdrathNarrativeMemoryClosedLoopTest`, `FEdrathAshenNpcAndSaveBridgeTest` |
 | **Phase 23** | **Atomic Save-Cloud Snapshot Sync, Rootless Docker & Full-Stack CI** | `Services/MemoryAPI/Dockerfile`, `docker-compose.yml`, `UEdrathSaveSubsystem`, `.github/workflows/ue5-syntax-and-test-check.yml` | `test_atomic_save_snapshot_sync_and_session_token_endpoint`, GitHub Actions `validate` & `validate-memory-api` |
+| **Phase 24** | **Black Clock & Side-Quest Scanner Interactables + Campaign Act Orchestrator** | `AMemoryReconstructionAnchor`, `AMemoryAnchorActor`, `AHouseWithOneMoreRoomActor`, `AEdrathGameModeBase` | `FEdrathMemoryAnchorsAndInteractionTest` |
+| **Phase 25** | **Escape-Safe HTTP Telemetry Pipeline, Playtest Hotspot Analytics & Validator Parity** | `UEdrathTelemetrySubsystem`, `Services/MemoryAPI/app/api/v1/endpoints/telemetry.py`, `Scripts/ValidateProjectIntegrity.ps1` | `test_telemetry_api.py`, `FEdrathTelemetryHttpAndGameModeActTest` |
 
 ---
 
@@ -1888,3 +1890,17 @@ The end-to-end persistent memory service, UE5 dialogue/save cloud loop, containe
 | **3** | `feat(memory-api): add atomic sync-snapshot, session-token endpoints and rootless Docker setup` | `POST /sync-snapshot`, `POST /session-token`, rootless BuildKit `Services/MemoryAPI/Dockerfile`, `.dockerignore`, `docker-compose.yml` (`pgvector/pgvector:pg17` profile), `Services/MemoryAPI/README.md` |
 | **4** | `ci(test): add Narrative/Ashen/Save E2E automation tests and full-stack MemoryAPI GitHub CI` | `FEdrathNarrativeMemoryClosedLoopTest`, `FEdrathAshenNpcAndSaveBridgeTest`, GitHub Actions `validate-memory-api` job (`uv`, `ruff`, `pytest`) |
 | **5** | `docs(release): finalize Stage 3 changelog, README milestone log, and PR verification checklist` | `CHANGELOG.md` (`[0.19.0]`), `README.md`, `.github/pull_request_template.md` |
+
+---
+
+## 15. Stage 4 — Interactables Parity, Live HTTP Telemetry Analytics & Validator Completeness Milestone
+
+The final world-interaction completion, playtest telemetry ingestion & instability analytics pipeline, and structural validator deduplication milestone is delivered in **5 sequential commits**:
+
+| Commit # | Conventional Commit Scope | Key Subsystems & Verification Added |
+| :---: | :--- | :--- |
+| **1** | `feat(interactables): add scanner contract, delegates, and telemetry hooks to memory anchors and House actor` | `AMemoryReconstructionAnchor`, `AMemoryAnchorActor`, `AHouseWithOneMoreRoomActor` implementing `IEdrathInteractableInterface` |
+| **2** | `feat(telemetry-api): add FastAPI batch telemetry ingestion, instability hotspot analytics & pytest suite` | `TelemetryEventRecord`, `POST /api/v1/telemetry/{player_id}/batches`, `GET /api/v1/telemetry/{player_id}/summary`, `tests/test_telemetry_api.py` |
+| **3** | `feat(telemetry-campaign): add escape-safe JSON telemetry HTTP dispatch, Act orchestrator & Quest logging` | `UEdrathTelemetrySubsystem` (`FJsonSerializer` + `FHttpModule` + SSRF guard), `AEdrathGameModeBase::TransitionToAct`, `UEdrathQuestSubsystem` |
+| **4** | `ci(test): add automation/API validators, deduplicate HUD test, and add World/Telemetry E2E tests` | `Scripts/ValidateProjectIntegrity.ps1` Checks #9–#10, deduplicated `FEdrathHUDAndForensicUIVerificationTest`, `FEdrathMemoryAnchorsAndInteractionTest`, `FEdrathTelemetryHttpAndGameModeActTest` |
+| **5** | `docs(release): finalize Stage 4 changelog, README milestone log & Telemetry API docs` | `CHANGELOG.md` (`[0.20.0]`), `README.md`, `Services/MemoryAPI/README.md` |
