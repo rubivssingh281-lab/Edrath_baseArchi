@@ -31,13 +31,15 @@ void CalculateMemoryEchoGhost(
     out float OutOpacity
 )
 {
-    // Fresnel rim factor
+    // Fresnel rim factor (branchless fast cube approximation avoids transcendental pow ALU stalls)
     float NdotV = saturate(dot(normalize(NormalWS), normalize(CameraVectorWS)));
-    float Fresnel = pow(1.0 - NdotV, 3.2);
+    float OneMinusNdotV = 1.0 - NdotV;
+    float Fresnel = OneMinusNdotV * OneMinusNdotV * OneMinusNdotV;
 
-    // Scanlines along World Z
-    float Scanline = sin(WorldPos.z * 18.0 - GameTime * 8.0) * 0.5 + 0.5;
-    Scanline = pow(Scanline, 4.0) * 0.4;
+    // Scanlines along World Z (x^4 via two multiplies instead of pow)
+    float ScanRaw = sin(WorldPos.z * 18.0 - GameTime * 8.0) * 0.5 + 0.5;
+    float ScanSq = ScanRaw * ScanRaw;
+    float Scanline = (ScanSq * ScanSq) * 0.4;
 
     // Temporal flicker / glitch jitter based on instability
     float GlitchNoise = frac(sin(dot(floor(WorldPos.xy * 0.1), float2(12.9898, 78.233)) + GameTime * 14.0) * 43758.5453);
