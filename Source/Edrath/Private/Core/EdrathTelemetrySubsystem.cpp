@@ -1,9 +1,9 @@
 #include "Core/EdrathTelemetrySubsystem.h"
+#include "Core/EdrathNetworkUtils.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
-#include "HttpModule.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Narrative/EdrathNarrativeSubsystem.h"
 #include "Serialization/JsonReader.h"
@@ -25,6 +25,8 @@ void UEdrathTelemetrySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
     CurrentSessionId = FGuid::NewGuid();
+    EventQueue.Reserve(MaxQueueCapacity);
+    BreadcrumbRingBuffer.Reserve(MaxBreadcrumbCapacity);
     PendingHttpRequests.Empty();
     RecordBreadcrumb(TEXT("Lifecycle"), TEXT("Telemetry subsystem initialized with new session."));
 }
@@ -66,11 +68,7 @@ void UEdrathTelemetrySubsystem::ConfigureTelemetryService(
 {
     if (IsTelemetryUrlSafe(InBaseUrl))
     {
-        TelemetryBaseUrl = InBaseUrl;
-        while (TelemetryBaseUrl.EndsWith(TEXT("/")))
-        {
-            TelemetryBaseUrl.LeftChopInline(1);
-        }
+        TelemetryBaseUrl = FEdrathNetworkUtils::NormalizeServiceBaseUrl(InBaseUrl);
     }
     if (!InPlayerId.IsEmpty())
     {
@@ -85,16 +83,7 @@ void UEdrathTelemetrySubsystem::ConfigureTelemetryService(
 
 bool UEdrathTelemetrySubsystem::IsTelemetryUrlSafe(const FString& Url) const
 {
-    const bool bValidScheme = Url.StartsWith(TEXT("http://")) || Url.StartsWith(TEXT("https://"));
-    if (!bValidScheme)
-    {
-        return false;
-    }
-    if (Url.Contains(TEXT("169.254.169.254")) || Url.Contains(TEXT("metadata.google.internal")))
-    {
-        return false;
-    }
-    return true;
+    return FEdrathNetworkUtils::IsServiceUrlSafe(Url);
 }
 
 void UEdrathTelemetrySubsystem::RecordBreadcrumb(const FString& Category, const FString& Message)
@@ -106,17 +95,17 @@ void UEdrathTelemetrySubsystem::RecordBreadcrumb(const FString& Category, const 
 
     if (BreadcrumbRingBuffer.Num() >= MaxBreadcrumbCapacity)
     {
-        BreadcrumbRingBuffer.RemoveAt(0);
+        BreadcrumbRingBuffer.RemoveAt(0, 1, EAllowShrinking::No);
     }
-    BreadcrumbRingBuffer.Add(Breadcrumb);
+    BreadcrumbRingBuffer.Add(MoveTemp(Breadcrumb));
 }
 
 void UEdrathTelemetrySubsystem::EnqueueEvent(ETelemetryEventType Type, const FString& Name, const FString& Payload)
 {
     if (EventQueue.Num() >= MaxQueueCapacity)
     {
-        // Drop oldest event to avoid memory growth under network disconnections
-        EventQueue.RemoveAt(0);
+        // Drop oldest event without shrinking heap buffer under offline bursts
+        EventQueue.RemoveAt(0, 1, EAllowShrinking::No);
     }
 
     FEdrathTelemetryEvent Event;
@@ -126,7 +115,7 @@ void UEdrathTelemetrySubsystem::EnqueueEvent(ETelemetryEventType Type, const FSt
     Event.TimestampSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
     Event.SessionId = CurrentSessionId;
 
-    EventQueue.Add(Event);
+    EventQueue.Add(MoveTemp(Event));
 }
 
 void UEdrathTelemetrySubsystem::RecordNarrativeChoice(FGameplayTag QuestTag, const FString& ChoiceKey)
@@ -217,17 +206,9 @@ bool UEdrathTelemetrySubsystem::DispatchTelemetryBatchAsync()
     }
 
     const FString BodyJson = FlushAndSerializeTelemetryBatch();
-    TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = FHttpModule::Get().CreateRequest();
-    Request->SetURL(FString::Printf(TEXT("%s/api/v1/telemetry/%s/batches"), *TelemetryBaseUrl, *ActivePlayerId));
-    Request->SetVerb(TEXT("POST"));
-    Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
-    Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
-    Request->SetHeader(TEXT("X-API-Key"), ApiAuthToken);
-    if (!PlayerScopeToken.IsEmpty())
-    {
-        Request->SetHeader(TEXT("X-Player-Token"), PlayerScopeToken);
-    }
-    Request->SetTimeout(10.0f);
+    const FString Route = FString::Printf(TEXT("/api/v1/telemetry/%s/batches"), *ActivePlayerId);
+    TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = FEdrathNetworkUtils::CreateAuthenticatedJsonRequest(
+        TEXT("POST"), TelemetryBaseUrl, Route, ApiAuthToken, PlayerScopeToken, 10.0f);
     Request->SetContentAsString(BodyJson);
 
     TWeakObjectPtr<UEdrathTelemetrySubsystem> WeakSelf(this);
@@ -250,5 +231,5 @@ bool UEdrathTelemetrySubsystem::DispatchTelemetryBatchAsync()
 
 void UEdrathTelemetrySubsystem::ClearQueue()
 {
-    EventQueue.Empty();
+    EventQueue.Reset();
 }

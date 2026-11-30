@@ -1,5 +1,5 @@
 #include "Narrative/EdrathMemoryBridgeSubsystem.h"
-#include "HttpModule.h"
+#include "Core/EdrathNetworkUtils.h"
 #include "GenericPlatform/GenericPlatformHttp.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Dom/JsonObject.h"
@@ -37,11 +37,7 @@ void UEdrathMemoryBridgeSubsystem::ConfigureServiceConnection(
 {
     if (IsServiceUrlSafe(InBaseUrl))
     {
-        ServiceBaseUrl = InBaseUrl;
-        while (ServiceBaseUrl.EndsWith(TEXT("/")))
-        {
-            ServiceBaseUrl.LeftChopInline(1);
-        }
+        ServiceBaseUrl = FEdrathNetworkUtils::NormalizeServiceBaseUrl(InBaseUrl);
     }
     if (!InPlayerId.IsEmpty())
     {
@@ -55,19 +51,7 @@ void UEdrathMemoryBridgeSubsystem::ConfigureServiceConnection(
 
 bool UEdrathMemoryBridgeSubsystem::IsServiceUrlSafe(const FString& Url) const
 {
-    const bool bValidScheme = Url.StartsWith(TEXT("http://")) || Url.StartsWith(TEXT("https://"));
-    if (!bValidScheme)
-    {
-        return false;
-    }
-
-    // Block SSRF cloud metadata and link-local probe destinations
-    if (Url.Contains(TEXT("169.254.169.254")) || Url.Contains(TEXT("metadata.google.internal")))
-    {
-        return false;
-    }
-
-    return true;
+    return FEdrathNetworkUtils::IsServiceUrlSafe(Url);
 }
 
 FString UEdrathMemoryBridgeSubsystem::RegionToString(EEdrathRegion Region)
@@ -170,18 +154,8 @@ TSharedRef<IHttpRequest, ESPMode::ThreadSafe> UEdrathMemoryBridgeSubsystem::Crea
     const FString& Verb,
     const FString& RoutePath) const
 {
-    TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = FHttpModule::Get().CreateRequest();
-    Request->SetURL(FString::Printf(TEXT("%s%s"), *ServiceBaseUrl, *RoutePath));
-    Request->SetVerb(Verb);
-    Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
-    Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
-    Request->SetHeader(TEXT("X-API-Key"), ApiAuthToken);
-    if (!PlayerScopeToken.IsEmpty())
-    {
-        Request->SetHeader(TEXT("X-Player-Token"), PlayerScopeToken);
-    }
-    Request->SetTimeout(10.0f);
-    return Request;
+    return FEdrathNetworkUtils::CreateAuthenticatedJsonRequest(
+        Verb, ServiceBaseUrl, RoutePath, ApiAuthToken, PlayerScopeToken, 10.0f);
 }
 
 bool UEdrathMemoryBridgeSubsystem::RecordCharacterConversationTurnAsync(
