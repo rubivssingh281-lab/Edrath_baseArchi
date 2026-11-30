@@ -4,6 +4,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Core/EdrathTypes.h"
 #include "GameplayTagContainer.h"
+#include "Interfaces/IHttpRequest.h"
 #include "EdrathTelemetrySubsystem.generated.h"
 
 /**
@@ -62,6 +63,7 @@ struct FEdrathCrashBreadcrumb
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnTelemetryBatchDispatchedSignature, int32, EventsDispatchedCount);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnTelemetryHttpCompletedSignature, bool, bSuccess, int32, HttpStatusCode, int32, EventsCount);
 
 /**
  * UEdrathTelemetrySubsystem
@@ -102,6 +104,22 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Telemetry")
     FString FlushAndSerializeTelemetryBatch();
 
+    /** Configures remote HTTP telemetry ingestion endpoint and authentication credentials. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Telemetry|HTTP")
+    void ConfigureTelemetryService(
+        const FString& InBaseUrl,
+        const FString& InPlayerId,
+        const FString& InApiToken,
+        const FString& InPlayerScopeToken = TEXT(""));
+
+    /** Validates telemetry service URL scheme and blocks SSRF cloud metadata endpoints. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Telemetry|HTTP")
+    bool IsTelemetryUrlSafe(const FString& Url) const;
+
+    /** Flushes queued events asynchronously to POST /api/v1/telemetry/{player_id}/batches. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Telemetry|HTTP")
+    bool DispatchTelemetryBatchAsync();
+
     /** Clears all queued telemetry events. */
     UFUNCTION(BlueprintCallable, Category="Edrath|Telemetry")
     void ClearQueue();
@@ -118,8 +136,23 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Telemetry")
     FGuid GetSessionId() const { return CurrentSessionId; }
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Telemetry|HTTP")
+    FString TelemetryBaseUrl = TEXT("http://127.0.0.1:8000");
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Telemetry|HTTP")
+    FString ActivePlayerId = TEXT("kael_save_01");
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Telemetry|HTTP")
+    FString ApiAuthToken = TEXT("edrath-dev-local-token");
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Telemetry|HTTP")
+    FString PlayerScopeToken;
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|Telemetry")
     FOnTelemetryBatchDispatchedSignature OnTelemetryBatchDispatched;
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|Telemetry|HTTP")
+    FOnTelemetryHttpCompletedSignature OnTelemetryHttpCompleted;
 
 protected:
     UPROPERTY(EditDefaultsOnly, Category="Edrath|Telemetry|Config")
@@ -129,9 +162,11 @@ protected:
     int32 MaxBreadcrumbCapacity = 64;
 
 private:
+    static FString EventTypeToWireName(ETelemetryEventType Type);
     void EnqueueEvent(ETelemetryEventType Type, const FString& Name, const FString& Payload);
 
     TArray<FEdrathTelemetryEvent> EventQueue;
     TArray<FEdrathCrashBreadcrumb> BreadcrumbRingBuffer;
+    TArray<TSharedPtr<IHttpRequest, ESPMode::ThreadSafe>> PendingHttpRequests;
     FGuid CurrentSessionId;
 };

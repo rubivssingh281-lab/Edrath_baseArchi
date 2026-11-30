@@ -1,18 +1,100 @@
 #include "Core/EdrathTelemetrySubsystem.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "HttpModule.h"
+#include "Interfaces/IHttpResponse.h"
+#include "Narrative/EdrathNarrativeSubsystem.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+
+namespace
+{
+    FString SerializeJsonObject(const TSharedRef<FJsonObject>& JsonObj)
+    {
+        FString OutStr;
+        const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutStr);
+        FJsonSerializer::Serialize(JsonObj, Writer);
+        return OutStr;
+    }
+}
 
 void UEdrathTelemetrySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
     CurrentSessionId = FGuid::NewGuid();
+    PendingHttpRequests.Empty();
     RecordBreadcrumb(TEXT("Lifecycle"), TEXT("Telemetry subsystem initialized with new session."));
 }
 
 void UEdrathTelemetrySubsystem::Deinitialize()
 {
+    for (TSharedPtr<IHttpRequest, ESPMode::ThreadSafe>& Req : PendingHttpRequests)
+    {
+        if (Req.IsValid())
+        {
+            Req->OnProcessRequestComplete().Unbind();
+            Req->CancelRequest();
+        }
+    }
+    PendingHttpRequests.Empty();
     RecordBreadcrumb(TEXT("Lifecycle"), TEXT("Telemetry subsystem shutting down."));
     ClearQueue();
     Super::Deinitialize();
+}
+
+FString UEdrathTelemetrySubsystem::EventTypeToWireName(ETelemetryEventType Type)
+{
+    switch (Type)
+    {
+        case ETelemetryEventType::NarrativeChoice:  return TEXT("NarrativeChoice");
+        case ETelemetryEventType::MemoryMutation:   return TEXT("MemoryMutation");
+        case ETelemetryEventType::ClockInstability: return TEXT("ClockInstability");
+        case ETelemetryEventType::EndingReached:    return TEXT("EndingReached");
+        case ETelemetryEventType::CrashBreadcrumb:
+        default:                                    return TEXT("CrashBreadcrumb");
+    }
+}
+
+void UEdrathTelemetrySubsystem::ConfigureTelemetryService(
+    const FString& InBaseUrl,
+    const FString& InPlayerId,
+    const FString& InApiToken,
+    const FString& InPlayerScopeToken)
+{
+    if (IsTelemetryUrlSafe(InBaseUrl))
+    {
+        TelemetryBaseUrl = InBaseUrl;
+        while (TelemetryBaseUrl.EndsWith(TEXT("/")))
+        {
+            TelemetryBaseUrl.LeftChopInline(1);
+        }
+    }
+    if (!InPlayerId.IsEmpty())
+    {
+        ActivePlayerId = InPlayerId;
+    }
+    if (!InApiToken.IsEmpty())
+    {
+        ApiAuthToken = InApiToken;
+    }
+    PlayerScopeToken = InPlayerScopeToken;
+}
+
+bool UEdrathTelemetrySubsystem::IsTelemetryUrlSafe(const FString& Url) const
+{
+    const bool bValidScheme = Url.StartsWith(TEXT("http://")) || Url.StartsWith(TEXT("https://"));
+    if (!bValidScheme)
+    {
+        return false;
+    }
+    if (Url.Contains(TEXT("169.254.169.254")) || Url.Contains(TEXT("metadata.google.internal")))
+    {
+        return false;
+    }
+    return true;
 }
 
 void UEdrathTelemetrySubsystem::RecordBreadcrumb(const FString& Category, const FString& Message)
@@ -49,61 +131,121 @@ void UEdrathTelemetrySubsystem::EnqueueEvent(ETelemetryEventType Type, const FSt
 
 void UEdrathTelemetrySubsystem::RecordNarrativeChoice(FGameplayTag QuestTag, const FString& ChoiceKey)
 {
-    const FString Payload = FString::Printf(TEXT("{\"quest\":\"%s\",\"choice\":\"%s\"}"),
-        *QuestTag.ToString(), *ChoiceKey);
-    EnqueueEvent(ETelemetryEventType::NarrativeChoice, TEXT("NarrativeChoice"), Payload);
+    TSharedRef<FJsonObject> PayloadObj = MakeShared<FJsonObject>();
+    PayloadObj->SetStringField(TEXT("quest"), QuestTag.IsValid() ? QuestTag.ToString() : TEXT("None"));
+    PayloadObj->SetStringField(TEXT("choice"), ChoiceKey);
+    EnqueueEvent(ETelemetryEventType::NarrativeChoice, TEXT("NarrativeChoice"), SerializeJsonObject(PayloadObj));
     RecordBreadcrumb(TEXT("Narrative"), FString::Printf(TEXT("Choice %s on %s"), *ChoiceKey, *QuestTag.ToString()));
 }
 
 void UEdrathTelemetrySubsystem::RecordMemoryMutation(FGuid NpcId, FGameplayTag MemoryTag, int32 MutationVersion)
 {
-    const FString Payload = FString::Printf(TEXT("{\"npc_id\":\"%s\",\"memory_tag\":\"%s\",\"version\":%d}"),
-        *NpcId.ToString(), *MemoryTag.ToString(), MutationVersion);
-    EnqueueEvent(ETelemetryEventType::MemoryMutation, TEXT("MemoryMutation"), Payload);
+    TSharedRef<FJsonObject> PayloadObj = MakeShared<FJsonObject>();
+    PayloadObj->SetStringField(TEXT("npc_id"), NpcId.ToString(EGuidFormats::DigitsWithHyphens));
+    PayloadObj->SetStringField(TEXT("memory_tag"), MemoryTag.IsValid() ? MemoryTag.ToString() : TEXT("None"));
+    PayloadObj->SetNumberField(TEXT("version"), MutationVersion);
+    EnqueueEvent(ETelemetryEventType::MemoryMutation, TEXT("MemoryMutation"), SerializeJsonObject(PayloadObj));
     RecordBreadcrumb(TEXT("Memory"), FString::Printf(TEXT("Mutated memory %s (v%d)"), *MemoryTag.ToString(), MutationVersion));
 }
 
 void UEdrathTelemetrySubsystem::RecordClockInstabilityEvent(EEdrathRegion Region, float InstabilityAmount, const FVector& Epicenter)
 {
-    const FString Payload = FString::Printf(TEXT("{\"region\":%d,\"amount\":%.2f,\"x\":%.1f,\"y\":%.1f,\"z\":%.1f}"),
-        static_cast<uint8>(Region), InstabilityAmount, Epicenter.X, Epicenter.Y, Epicenter.Z);
-    EnqueueEvent(ETelemetryEventType::ClockInstability, TEXT("ClockInstability"), Payload);
+    TSharedRef<FJsonObject> PayloadObj = MakeShared<FJsonObject>();
+    PayloadObj->SetNumberField(TEXT("region"), static_cast<int32>(static_cast<uint8>(Region)));
+    PayloadObj->SetNumberField(TEXT("amount"), InstabilityAmount);
+    PayloadObj->SetNumberField(TEXT("x"), Epicenter.X);
+    PayloadObj->SetNumberField(TEXT("y"), Epicenter.Y);
+    PayloadObj->SetNumberField(TEXT("z"), Epicenter.Z);
+    EnqueueEvent(ETelemetryEventType::ClockInstability, TEXT("ClockInstability"), SerializeJsonObject(PayloadObj));
 }
 
 void UEdrathTelemetrySubsystem::RecordEndingSelection(EEdrathEndingType ChosenEnding)
 {
-    const FString Payload = FString::Printf(TEXT("{\"ending\":%d}"), static_cast<uint8>(ChosenEnding));
-    EnqueueEvent(ETelemetryEventType::EndingReached, TEXT("EndingReached"), Payload);
+    TSharedRef<FJsonObject> PayloadObj = MakeShared<FJsonObject>();
+    PayloadObj->SetNumberField(TEXT("ending"), static_cast<int32>(static_cast<uint8>(ChosenEnding)));
+    EnqueueEvent(ETelemetryEventType::EndingReached, TEXT("EndingReached"), SerializeJsonObject(PayloadObj));
     RecordBreadcrumb(TEXT("Ending"), FString::Printf(TEXT("Ending %d selected"), static_cast<uint8>(ChosenEnding)));
 }
 
 FString UEdrathTelemetrySubsystem::FlushAndSerializeTelemetryBatch()
 {
     const int32 Count = EventQueue.Num();
-    if (Count == 0)
+    int32 ActiveChapter = 1;
+    if (UGameInstance* GI = GetGameInstance())
     {
-        return TEXT("{\"events\":[]}");
+        if (const UEdrathNarrativeSubsystem* Narrative = GI->GetSubsystem<UEdrathNarrativeSubsystem>())
+        {
+            ActiveChapter = FMath::Max(1, Narrative->ActiveNarrativeChapter);
+        }
     }
 
-    FString OutputJson = FString::Printf(TEXT("{\"session_id\":\"%s\",\"event_count\":%d,\"events\":["),
-        *CurrentSessionId.ToString(), Count);
+    TSharedRef<FJsonObject> RootObj = MakeShared<FJsonObject>();
+    RootObj->SetStringField(TEXT("session_id"), CurrentSessionId.ToString(EGuidFormats::DigitsWithHyphens));
+    RootObj->SetNumberField(TEXT("chapter"), ActiveChapter);
 
-    for (int32 i = 0; i < Count; ++i)
+    TArray<TSharedPtr<FJsonValue>> EventsArr;
+    EventsArr.Reserve(Count);
+    for (const FEdrathTelemetryEvent& Ev : EventQueue)
     {
-        const FEdrathTelemetryEvent& Ev = EventQueue[i];
-        OutputJson += FString::Printf(TEXT("{\"type\":%d,\"name\":\"%s\",\"data\":%s,\"t\":%.2f}%s"),
-            static_cast<uint8>(Ev.EventType),
-            *Ev.EventName,
-            *Ev.PayloadJson,
-            Ev.TimestampSeconds,
-            (i < Count - 1) ? TEXT(",") : TEXT(""));
-    }
+        TSharedRef<FJsonObject> EvObj = MakeShared<FJsonObject>();
+        EvObj->SetStringField(TEXT("event_type"), EventTypeToWireName(Ev.EventType));
+        EvObj->SetStringField(TEXT("event_name"), Ev.EventName);
 
-    OutputJson += TEXT("]}");
+        TSharedPtr<FJsonObject> ParsedPayload;
+        const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Ev.PayloadJson);
+        if (!FJsonSerializer::Deserialize(Reader, ParsedPayload) || !ParsedPayload.IsValid())
+        {
+            ParsedPayload = MakeShared<FJsonObject>();
+        }
+        EvObj->SetObjectField(TEXT("payload"), ParsedPayload);
+        EvObj->SetNumberField(TEXT("timestamp_seconds"), FMath::Max(0.0f, Ev.TimestampSeconds));
+        EventsArr.Add(MakeShared<FJsonValueObject>(EvObj));
+    }
+    RootObj->SetArrayField(TEXT("events"), EventsArr);
 
     ClearQueue();
     OnTelemetryBatchDispatched.Broadcast(Count);
-    return OutputJson;
+    return SerializeJsonObject(RootObj);
+}
+
+bool UEdrathTelemetrySubsystem::DispatchTelemetryBatchAsync()
+{
+    const int32 QueuedCount = EventQueue.Num();
+    if (QueuedCount == 0 || !IsTelemetryUrlSafe(TelemetryBaseUrl) || ActivePlayerId.IsEmpty())
+    {
+        return false;
+    }
+
+    const FString BodyJson = FlushAndSerializeTelemetryBatch();
+    TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = FHttpModule::Get().CreateRequest();
+    Request->SetURL(FString::Printf(TEXT("%s/api/v1/telemetry/%s/batches"), *TelemetryBaseUrl, *ActivePlayerId));
+    Request->SetVerb(TEXT("POST"));
+    Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+    Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
+    Request->SetHeader(TEXT("X-API-Key"), ApiAuthToken);
+    if (!PlayerScopeToken.IsEmpty())
+    {
+        Request->SetHeader(TEXT("X-Player-Token"), PlayerScopeToken);
+    }
+    Request->SetTimeout(10.0f);
+    Request->SetContentAsString(BodyJson);
+
+    TWeakObjectPtr<UEdrathTelemetrySubsystem> WeakSelf(this);
+    PendingHttpRequests.Add(Request);
+    Request->OnProcessRequestComplete().BindLambda(
+        [WeakSelf, QueuedCount](FHttpRequestPtr ReqPtr, FHttpResponsePtr RespPtr, bool bConnectedSuccessfully)
+        {
+            if (!WeakSelf.IsValid())
+            {
+                return;
+            }
+            WeakSelf->PendingHttpRequests.Remove(ReqPtr);
+            const int32 Code = RespPtr.IsValid() ? RespPtr->GetResponseCode() : 0;
+            const bool bOk = bConnectedSuccessfully && (Code >= 200 && Code < 300);
+            WeakSelf->OnTelemetryHttpCompleted.Broadcast(bOk, Code, QueuedCount);
+        });
+
+    return Request->ProcessRequest();
 }
 
 void UEdrathTelemetrySubsystem::ClearQueue()

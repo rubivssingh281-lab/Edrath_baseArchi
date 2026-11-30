@@ -1,5 +1,6 @@
 #include "Narrative/EdrathQuestSubsystem.h"
 #include "Core/EdrathGameplayTags.h"
+#include "Core/EdrathTelemetrySubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Narrative/EdrathNarrativeSubsystem.h"
 #include "World/HouseWithOneMoreRoomActor.h"
@@ -98,6 +99,12 @@ bool UEdrathQuestSubsystem::ResolveQuest(
         if (UEdrathNarrativeSubsystem* Narrative = GetGameInstance()->GetSubsystem<UEdrathNarrativeSubsystem>())
         {
             Narrative->AddOrMutateEvidence(QuestTag, State->WorldConsequence, true);
+        }
+        if (UEdrathTelemetrySubsystem* Telemetry = GetGameInstance()->GetSubsystem<UEdrathTelemetrySubsystem>())
+        {
+            Telemetry->RecordNarrativeChoice(
+                QuestTag,
+                ChosenBranchTag.IsValid() ? ChosenBranchTag.ToString() : TEXT("Resolved"));
         }
     }
     RecordUnchosenBranch(UnchosenBranchTag);
