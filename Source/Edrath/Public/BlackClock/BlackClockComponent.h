@@ -45,7 +45,7 @@ public:
     const TArray<FEchoActionFrame>& GetActionHistoryBuffer() const { return ActionHistoryBuffer; }
 
     UFUNCTION(BlueprintCallable, Category="Edrath|BlackClock|EchoCombat")
-    void ClearActionHistoryBuffer() { ActionHistoryBuffer.Empty(); }
+    void ClearActionHistoryBuffer() { ActionHistoryBuffer.Reset(); }
 
     UFUNCTION(BlueprintPure, Category="Edrath|BlackClock")
     ETimelineState GetActiveTimelineState() const { return ActiveTimelineState; }
@@ -79,6 +79,8 @@ protected:
     float PossibilityWaveMaxRadius = 1800.0f;
 
 private:
+    void UpdateTickDormancy();
+
     ETimelineState ActiveTimelineState = ETimelineState::PresentTimeline;
     TArray<FEchoActionFrame> ActionHistoryBuffer;
     int32 MaxBufferFrames = 120;

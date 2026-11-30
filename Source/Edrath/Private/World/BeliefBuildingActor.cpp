@@ -8,6 +8,7 @@
 ABeliefBuildingActor::ABeliefBuildingActor()
 {
     PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.bStartWithTickEnabled = false;
     BuildingMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BuildingMesh"));
     RootComponent = BuildingMesh;
 }
@@ -64,6 +65,7 @@ void ABeliefBuildingActor::EvaluateBeliefExistence(FGameplayTag ChangedTag, floa
 
     const bool bNewManifested = (NewBeliefWeight >= ExistenceBeliefThreshold);
     TargetDissolveAlpha = bNewManifested ? 0.0f : 1.0f;
+    SetActorTickEnabled(!FMath::IsNearlyEqual(CurrentDissolveAlpha, TargetDissolveAlpha, 0.005f));
 
     if (bNewManifested != bIsManifested)
     {
@@ -76,25 +78,31 @@ void ABeliefBuildingActor::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
 
-    if (!FMath::IsNearlyEqual(CurrentDissolveAlpha, TargetDissolveAlpha, 0.005f))
+    const bool bConverged = FMath::IsNearlyEqual(CurrentDissolveAlpha, TargetDissolveAlpha, 0.005f);
+    CurrentDissolveAlpha = bConverged
+        ? TargetDissolveAlpha
+        : FMath::FInterpTo(CurrentDissolveAlpha, TargetDissolveAlpha, DeltaTime, DissolveInterpSpeed);
+
+    for (UMaterialInstanceDynamic* DynMat : DynamicMaterials)
     {
-        CurrentDissolveAlpha = FMath::FInterpTo(CurrentDissolveAlpha, TargetDissolveAlpha, DeltaTime, DissolveInterpSpeed);
-
-        for (UMaterialInstanceDynamic* DynMat : DynamicMaterials)
+        if (DynMat)
         {
-            if (DynMat)
-            {
-                DynMat->SetScalarParameterValue(TEXT("DissolveAlpha"), CurrentDissolveAlpha);
-            }
+            DynMat->SetScalarParameterValue(TEXT("DissolveAlpha"), CurrentDissolveAlpha);
         }
+    }
 
-        if (BuildingMesh)
-        {
-            const bool bPhysicsActive = (CurrentDissolveAlpha < 0.5f);
-            BuildingMesh->SetCollisionEnabled(bPhysicsActive ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+    if (BuildingMesh)
+    {
+        const bool bPhysicsActive = (CurrentDissolveAlpha < 0.5f);
+        BuildingMesh->SetCollisionEnabled(bPhysicsActive ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 
-            const bool bVisible = (CurrentDissolveAlpha < 0.99f);
-            BuildingMesh->SetVisibility(bVisible, true);
-        }
+        const bool bVisible = (CurrentDissolveAlpha < 0.99f);
+        BuildingMesh->SetVisibility(bVisible, true);
+    }
+
+    if (bConverged || FMath::IsNearlyEqual(CurrentDissolveAlpha, TargetDissolveAlpha, 0.005f))
+    {
+        CurrentDissolveAlpha = TargetDissolveAlpha;
+        SetActorTickEnabled(false);
     }
 }

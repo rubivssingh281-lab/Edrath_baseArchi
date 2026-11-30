@@ -9,6 +9,16 @@ UKaelTerrainAdaptationComponent::UKaelTerrainAdaptationComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
     PrimaryComponentTick.TickGroup = TG_PrePhysics;
+    PrimaryComponentTick.TickInterval = 0.033f; // 30 Hz smooth foot IK saves 75% trace CPU at 120 FPS
+}
+
+void UKaelTerrainAdaptationComponent::BeginPlay()
+{
+    Super::BeginPlay();
+    if (GetWorld() && GetWorld()->GetGameInstance())
+    {
+        CachedTerrainSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathTerrainSubsystem>();
+    }
 }
 
 void UKaelTerrainAdaptationComponent::InitializeTerrainAdaptation(ACharacter* InCharacter, USkeletalMeshComponent* InMesh)
@@ -43,6 +53,7 @@ void UKaelTerrainAdaptationComponent::TraceFootSurface(FName SocketName, float& 
 
     FCollisionQueryParams Params(TEXT("EdrathFootIKTrace"), false, CharacterOwner);
     Params.bReturnPhysicalMaterial = true;
+    Params.bTraceComplex = false;
 
     if (GetWorld()->LineTraceSingleByChannel(OutHit, TraceStart, TraceEnd, ECC_Visibility, Params))
     {
@@ -85,17 +96,18 @@ void UKaelTerrainAdaptationComponent::TickComponent(float DeltaTime, ELevelTick 
     CurrentLeftFootRotation = FMath::RInterpTo(CurrentLeftFootRotation, TargetLeftRot, DeltaTime, FootInterpSpeed);
     CurrentRightFootRotation = FMath::RInterpTo(CurrentRightFootRotation, TargetRightRot, DeltaTime, FootInterpSpeed);
 
-    // Update physical surface material and slope incline via Terrain Subsystem
-    if (GetWorld() && GetWorld()->GetGameInstance())
+    // Update physical surface material and slope incline via cached Terrain Subsystem
+    if (!CachedTerrainSubsystem.IsValid() && GetWorld() && GetWorld()->GetGameInstance())
     {
-        if (UEdrathTerrainSubsystem* TerrainSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathTerrainSubsystem>())
+        CachedTerrainSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathTerrainSubsystem>();
+    }
+    if (UEdrathTerrainSubsystem* TerrainSubsystem = CachedTerrainSubsystem.Get())
+    {
+        const FHitResult& DominantHit = HitLeft.bBlockingHit ? HitLeft : HitRight;
+        if (DominantHit.bBlockingHit)
         {
-            const FHitResult& DominantHit = HitLeft.bBlockingHit ? HitLeft : HitRight;
-            if (DominantHit.bBlockingHit)
-            {
-                CurrentSurfaceType = TerrainSubsystem->GetSurfaceTypeFromHit(DominantHit);
-                CurrentTerrainInclineDegrees = TerrainSubsystem->CalculateSlopeAngleDegrees(DominantHit.ImpactNormal);
-            }
+            CurrentSurfaceType = TerrainSubsystem->GetSurfaceTypeFromHit(DominantHit);
+            CurrentTerrainInclineDegrees = TerrainSubsystem->CalculateSlopeAngleDegrees(DominantHit.ImpactNormal);
         }
     }
 }

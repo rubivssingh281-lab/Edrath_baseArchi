@@ -13,6 +13,14 @@
 UBlackClockComponent::UBlackClockComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
+    ActionHistoryBuffer.Reserve(MaxBufferFrames);
+}
+
+void UBlackClockComponent::UpdateTickDormancy()
+{
+    const bool bNeedsTick = (ActiveTimelineState == ETimelineState::RejectedTimeline) ||
+        (CurrentClockStability < MaxClockStability);
+    SetComponentTickEnabled(bNeedsTick);
 }
 
 void UBlackClockComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -21,6 +29,7 @@ void UBlackClockComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
     if (ActiveTimelineState == ETimelineState::PresentTimeline)
     {
         CurrentClockStability = FMath::Min(MaxClockStability, CurrentClockStability + StabilityRegenPerSecond * DeltaTime);
+        UpdateTickDormancy();
     }
     else if (ActiveTimelineState == ETimelineState::RejectedTimeline)
     {
@@ -79,19 +88,40 @@ bool UBlackClockComponent::TogglePossibilityShift(EEdrathRegion CurrentRegion)
         }
     }
 
-    TArray<AActor*> ShiftActors;
-    UGameplayStatics::GetAllActorsOfClass(GetWorld(), APossibilityShiftActor::StaticClass(), ShiftActors);
-    for (AActor* Actor : ShiftActors)
+    const FVector OwnerLoc = Owner->GetActorLocation();
+    const float MaxRadiusSq = FMath::Square(FMath::Max(0.0f, PossibilityWaveMaxRadius));
+    const TArray<TWeakObjectPtr<APossibilityShiftActor>>& RegisteredActors = APossibilityShiftActor::GetRegisteredShiftActors();
+    if (!RegisteredActors.IsEmpty())
     {
-        if (APossibilityShiftActor* ShiftActor = Cast<APossibilityShiftActor>(Actor))
+        for (const TWeakObjectPtr<APossibilityShiftActor>& ShiftPtr : RegisteredActors)
         {
-            if (FVector::Dist(Owner->GetActorLocation(), ShiftActor->GetActorLocation()) <= PossibilityWaveMaxRadius)
+            if (APossibilityShiftActor* ShiftActor = ShiftPtr.Get())
             {
-                ShiftActor->ApplyTimelineState(ActiveTimelineState);
+                if (ShiftActor->GetWorld() == GetWorld() &&
+                    FVector::DistSquared(OwnerLoc, ShiftActor->GetActorLocation()) <= MaxRadiusSq)
+                {
+                    ShiftActor->ApplyTimelineState(ActiveTimelineState);
+                }
             }
         }
     }
-    OnTimelineStateShifted.Broadcast(ActiveTimelineState, Owner->GetActorLocation(), PossibilityWaveMaxRadius);
+    else
+    {
+        TArray<AActor*> ShiftActors;
+        UGameplayStatics::GetAllActorsOfClass(GetWorld(), APossibilityShiftActor::StaticClass(), ShiftActors);
+        for (AActor* Actor : ShiftActors)
+        {
+            if (APossibilityShiftActor* ShiftActor = Cast<APossibilityShiftActor>(Actor))
+            {
+                if (FVector::DistSquared(OwnerLoc, ShiftActor->GetActorLocation()) <= MaxRadiusSq)
+                {
+                    ShiftActor->ApplyTimelineState(ActiveTimelineState);
+                }
+            }
+        }
+    }
+    UpdateTickDormancy();
+    OnTimelineStateShifted.Broadcast(ActiveTimelineState, OwnerLoc, PossibilityWaveMaxRadius);
     return true;
 }
 
@@ -129,9 +159,9 @@ void UBlackClockComponent::RecordCombatFrame(FName MontageSection, float BaseDam
     Frame.TimestampSeconds = GetWorld()->GetTimeSeconds();
     if (ActionHistoryBuffer.Num() >= MaxBufferFrames)
     {
-        ActionHistoryBuffer.RemoveAt(0);
+        ActionHistoryBuffer.RemoveAt(0, 1, EAllowShrinking::No);
     }
-    ActionHistoryBuffer.Add(Frame);
+    ActionHistoryBuffer.Add(MoveTemp(Frame));
 }
 
 bool UBlackClockComponent::InterpolateFrameAtTime(float TargetTimestamp, FEchoActionFrame& OutFrame) const
@@ -183,11 +213,13 @@ bool UBlackClockComponent::InterpolateFrameAtTime(float TargetTimestamp, FEchoAc
 void UBlackClockComponent::RestoreStability(float Amount)
 {
     CurrentClockStability = FMath::Clamp(CurrentClockStability + Amount, 0.0f, MaxClockStability);
+    UpdateTickDormancy();
 }
 
 void UBlackClockComponent::SetClockStability(float NewStability)
 {
     CurrentClockStability = FMath::Clamp(NewStability, 0.0f, MaxClockStability);
+    UpdateTickDormancy();
 }
 
 bool UBlackClockComponent::TriggerEchoStrike(float SecondsAgo, EEdrathRegion CurrentRegion, FEchoActionFrame& OutEchoFrame)
@@ -204,6 +236,7 @@ bool UBlackClockComponent::TriggerEchoStrike(float SecondsAgo, EEdrathRegion Cur
     }
 
     CurrentClockStability -= EchoStrikeStabilityCost;
+    UpdateTickDormancy();
 
     if (UGameInstance* GameInstance = GetWorld()->GetGameInstance())
     {

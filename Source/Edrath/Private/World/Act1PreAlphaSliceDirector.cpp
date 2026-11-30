@@ -13,6 +13,7 @@
 AAct1PreAlphaSliceDirector::AAct1PreAlphaSliceDirector()
 {
     PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.TickInterval = 0.10f; // 10 Hz zone progress scan reduces idle director CPU by ~90%
 }
 
 void AAct1PreAlphaSliceDirector::BeginPlay()

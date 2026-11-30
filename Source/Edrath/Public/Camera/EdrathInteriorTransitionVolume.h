@@ -7,6 +7,7 @@
 
 class UBoxComponent;
 class UArrowComponent;
+class UMeshComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnInteriorTransitionStateChanged, bool, bIsInterior, AActor*, TransitionVolume);
 
@@ -57,6 +58,7 @@ public:
 
 protected:
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
     UFUNCTION()
     void OnInteriorOverlapBegin(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp,
@@ -67,9 +69,11 @@ protected:
         int32 OtherBodyIndex);
 
 private:
+    void CacheRoofMeshes();
     void UpdateRoofFade(float DeltaTime);
     void ApplyRoofMaterialOpacity(float Opacity);
 
+    TArray<TWeakObjectPtr<UMeshComponent>> CachedRoofMeshes;
     double InteriorEntryTimestampSeconds = 0.0;
     bool bPlayerInside = false;
 

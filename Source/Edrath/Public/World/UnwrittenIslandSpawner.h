@@ -66,4 +66,8 @@ private:
 
     UPROPERTY()
     TArray<TObjectPtr<AActor>> SpawnedIslandActors;
+
+    TArray<TPair<float, int32>> CachedSortPairs;
+    FVector LastCullingRefLocation = FVector::ZeroVector;
+    bool bHasLastCullingLocation = false;
 };

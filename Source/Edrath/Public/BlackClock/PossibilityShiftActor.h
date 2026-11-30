@@ -30,8 +30,12 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|PossibilityShift")
     ETimelineState GetCurrentActorTimelineState() const { return CurrentState; }
 
+    /** Returns live weak registry of PossibilityShiftActors to avoid world-wide GetAllActorsOfClass scans. */
+    static const TArray<TWeakObjectPtr<APossibilityShiftActor>>& GetRegisteredShiftActors();
+
 protected:
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
     ETimelineState CurrentState = ETimelineState::PresentTimeline;

@@ -10,7 +10,7 @@
 AEdrathInteriorTransitionVolume::AEdrathInteriorTransitionVolume()
 {
     PrimaryActorTick.bCanEverTick = true;
-    PrimaryActorTick.bStartWithTickEnabled = true;
+    PrimaryActorTick.bStartWithTickEnabled = false;
 
     InteriorBoundsBox = CreateDefaultSubobject<UBoxComponent>(TEXT("InteriorBoundsBox"));
     RootComponent = InteriorBoundsBox;
@@ -27,13 +27,50 @@ AEdrathInteriorTransitionVolume::AEdrathInteriorTransitionVolume()
 void AEdrathInteriorTransitionVolume::BeginPlay()
 {
     Super::BeginPlay();
-    InteriorBoundsBox->OnComponentBeginOverlap.AddDynamic(this, &AEdrathInteriorTransitionVolume::OnInteriorOverlapBegin);
-    InteriorBoundsBox->OnComponentEndOverlap.AddDynamic(this, &AEdrathInteriorTransitionVolume::OnInteriorOverlapEnd);
+    if (InteriorBoundsBox)
+    {
+        InteriorBoundsBox->OnComponentBeginOverlap.AddDynamic(this, &AEdrathInteriorTransitionVolume::OnInteriorOverlapBegin);
+        InteriorBoundsBox->OnComponentEndOverlap.AddDynamic(this, &AEdrathInteriorTransitionVolume::OnInteriorOverlapEnd);
+    }
 
+    CacheRoofMeshes();
     CurrentRoofOpacity = 1.0f;
     TargetRoofOpacity = 1.0f;
     bIsFadingRoof = false;
     ApplyRoofMaterialOpacity(1.0f);
+    SetActorTickEnabled(false);
+}
+
+void AEdrathInteriorTransitionVolume::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (InteriorBoundsBox)
+    {
+        InteriorBoundsBox->OnComponentBeginOverlap.RemoveDynamic(this, &AEdrathInteriorTransitionVolume::OnInteriorOverlapBegin);
+        InteriorBoundsBox->OnComponentEndOverlap.RemoveDynamic(this, &AEdrathInteriorTransitionVolume::OnInteriorOverlapEnd);
+    }
+    CachedRoofMeshes.Empty();
+    Super::EndPlay(EndPlayReason);
+}
+
+void AEdrathInteriorTransitionVolume::CacheRoofMeshes()
+{
+    CachedRoofMeshes.Reset();
+    for (AActor* RoofActor : RoofActorsToToggle)
+    {
+        if (!RoofActor)
+        {
+            continue;
+        }
+        TArray<UMeshComponent*> MeshComponents;
+        RoofActor->GetComponents<UMeshComponent>(MeshComponents);
+        for (UMeshComponent* Mesh : MeshComponents)
+        {
+            if (Mesh)
+            {
+                CachedRoofMeshes.Add(Mesh);
+            }
+        }
+    }
 }
 
 void AEdrathInteriorTransitionVolume::OnInteriorOverlapBegin(UPrimitiveComponent*, AActor* OtherActor, UPrimitiveComponent*,
@@ -53,6 +90,7 @@ void AEdrathInteriorTransitionVolume::OnInteriorOverlapBegin(UPrimitiveComponent
         // Initiate smooth dithered roof fade-out
         TargetRoofOpacity = 0.0f;
         bIsFadingRoof = true;
+        SetActorTickEnabled(true);
 
         OnInteriorTransitionStateChanged.Broadcast(true, this);
     }
@@ -81,6 +119,7 @@ void AEdrathInteriorTransitionVolume::OnInteriorOverlapEnd(UPrimitiveComponent*,
 
         TargetRoofOpacity = 1.0f;
         bIsFadingRoof = true;
+        SetActorTickEnabled(true);
 
         // Crown of Winter Simulated Exterior Time Advancement
         if (bIsCrownOfWinterTimeDilatedInterior && GetWorld() && GetWorld()->GetGameInstance())
@@ -99,22 +138,16 @@ void AEdrathInteriorTransitionVolume::OnInteriorOverlapEnd(UPrimitiveComponent*,
 
 void AEdrathInteriorTransitionVolume::ApplyRoofMaterialOpacity(float Opacity)
 {
-    for (AActor* RoofActor : RoofActorsToToggle)
+    if (CachedRoofMeshes.IsEmpty() && !RoofActorsToToggle.IsEmpty())
     {
-        if (!RoofActor)
-        {
-            continue;
-        }
+        CacheRoofMeshes();
+    }
 
-        TArray<UMeshComponent*> MeshComponents;
-        RoofActor->GetComponents<UMeshComponent>(MeshComponents);
-
-        for (UMeshComponent* Mesh : MeshComponents)
+    for (const TWeakObjectPtr<UMeshComponent>& MeshPtr : CachedRoofMeshes)
+    {
+        if (UMeshComponent* Mesh = MeshPtr.Get())
         {
-            if (Mesh)
-            {
-                Mesh->SetScalarParameterValueOnMaterials(RoofOpacityMaterialParamName, Opacity);
-            }
+            Mesh->SetScalarParameterValueOnMaterials(RoofOpacityMaterialParamName, Opacity);
         }
     }
 }
@@ -123,6 +156,7 @@ void AEdrathInteriorTransitionVolume::UpdateRoofFade(float DeltaTime)
 {
     if (!bIsFadingRoof)
     {
+        SetActorTickEnabled(false);
         return;
     }
 
@@ -138,7 +172,7 @@ void AEdrathInteriorTransitionVolume::UpdateRoofFade(float DeltaTime)
 
     ApplyRoofMaterialOpacity(CurrentRoofOpacity);
 
-    // When fully faded out, hide actors to save render passes
+    // When fully faded out, hide actors to save render passes and halt idle tick
     if (FMath::IsNearlyEqual(CurrentRoofOpacity, 0.0f, 0.01f))
     {
         for (AActor* RoofActor : RoofActorsToToggle)
@@ -149,10 +183,12 @@ void AEdrathInteriorTransitionVolume::UpdateRoofFade(float DeltaTime)
             }
         }
         bIsFadingRoof = false;
+        SetActorTickEnabled(false);
     }
     else if (FMath::IsNearlyEqual(CurrentRoofOpacity, 1.0f, 0.01f))
     {
         bIsFadingRoof = false;
+        SetActorTickEnabled(false);
     }
 }
 

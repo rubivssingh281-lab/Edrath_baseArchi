@@ -1,6 +1,11 @@
 #include "BlackClock/PossibilityShiftActor.h"
 #include "Components/StaticMeshComponent.h"
 
+namespace
+{
+    TArray<TWeakObjectPtr<APossibilityShiftActor>> GRegisteredShiftActors;
+}
+
 APossibilityShiftActor::APossibilityShiftActor()
 {
     PrimaryActorTick.bCanEverTick = false;
@@ -12,10 +17,26 @@ APossibilityShiftActor::APossibilityShiftActor()
     RejectedTimelineMesh->SetupAttachment(SceneRoot);
 }
 
+const TArray<TWeakObjectPtr<APossibilityShiftActor>>& APossibilityShiftActor::GetRegisteredShiftActors()
+{
+    return GRegisteredShiftActors;
+}
+
 void APossibilityShiftActor::BeginPlay()
 {
     Super::BeginPlay();
+    GRegisteredShiftActors.AddUnique(this);
     ApplyTimelineState(ETimelineState::PresentTimeline);
+}
+
+void APossibilityShiftActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    GRegisteredShiftActors.RemoveSingleSwap(this);
+    GRegisteredShiftActors.RemoveAllSwap([](const TWeakObjectPtr<APossibilityShiftActor>& Ptr)
+    {
+        return !Ptr.IsValid();
+    });
+    Super::EndPlay(EndPlayReason);
 }
 
 void APossibilityShiftActor::ApplyTimelineState(ETimelineState NewState)

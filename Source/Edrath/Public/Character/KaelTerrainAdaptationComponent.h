@@ -23,6 +23,7 @@ class EDRATH_API UKaelTerrainAdaptationComponent : public UActorComponent
 public:
     UKaelTerrainAdaptationComponent();
 
+    virtual void BeginPlay() override;
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
     /** Initializes references to owning character and skeletal mesh. */
@@ -84,6 +85,8 @@ private:
 
     UPROPERTY()
     TObjectPtr<USkeletalMeshComponent> SkeletalMesh;
+
+    TWeakObjectPtr<UEdrathTerrainSubsystem> CachedTerrainSubsystem;
 
     float CurrentLeftFootOffset = 0.0f;
     float CurrentRightFootOffset = 0.0f;

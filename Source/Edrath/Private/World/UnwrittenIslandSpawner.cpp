@@ -8,6 +8,7 @@
 AUnwrittenIslandSpawner::AUnwrittenIslandSpawner()
 {
     PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.TickInterval = 0.25f; // 4 Hz spatial culling keeps frame pacing flat
     IslandInstanceComponent = CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(TEXT("IslandInstances"));
     RootComponent = IslandInstanceComponent;
     IslandInstanceComponent->SetCullDistances(0, 6500);
@@ -55,43 +56,52 @@ int32 AUnwrittenIslandSpawner::MaterializeUnchosenPossibilities()
         }
     }
 
+    bHasLastCullingLocation = false;
     RefreshDistanceCulling();
     return MaterializedIslands.Num();
 }
 
 void AUnwrittenIslandSpawner::RefreshDistanceCulling()
 {
+    const int32 NumIslands = MaterializedIslands.Num();
+    if (NumIslands == 0)
+    {
+        return;
+    }
+
     const FVector ReferenceLocation = CullingReferenceActor
         ? CullingReferenceActor->GetActorLocation()
         : GetActorLocation();
-    TArray<int32> SortedIndices;
-    for (int32 Index = 0; Index < MaterializedIslands.Num(); ++Index)
+    LastCullingRefLocation = ReferenceLocation;
+    bHasLastCullingLocation = true;
+
+    const float MaxCullDistSq = FMath::Square(FMath::Max(0.0f, IslandCullDistance));
+    CachedSortPairs.Reset();
+    CachedSortPairs.Reserve(NumIslands);
+
+    for (int32 Index = 0; Index < NumIslands; ++Index)
     {
-        SortedIndices.Add(Index);
+        const float DistSq = FVector::DistSquared(MaterializedIslands[Index].WorldLocation, ReferenceLocation);
+        CachedSortPairs.Emplace(DistSq, Index);
     }
-    SortedIndices.Sort([this, &ReferenceLocation](int32 Left, int32 Right)
+
+    CachedSortPairs.Sort([](const TPair<float, int32>& Left, const TPair<float, int32>& Right)
     {
-        return FVector::DistSquared(MaterializedIslands[Left].WorldLocation, ReferenceLocation) <
-            FVector::DistSquared(MaterializedIslands[Right].WorldLocation, ReferenceLocation);
+        return Left.Key < Right.Key;
     });
 
-    TSet<int32> VisibleIndices;
-    for (int32 Rank = 0; Rank < SortedIndices.Num() && Rank < FMath::Max(0, MaxVisibleIslands); ++Rank)
+    const int32 BoundedMaxVisible = FMath::Max(0, MaxVisibleIslands);
+    for (int32 Rank = 0; Rank < NumIslands; ++Rank)
     {
-        const int32 Index = SortedIndices[Rank];
-        if (FVector::DistSquared(MaterializedIslands[Index].WorldLocation, ReferenceLocation) <=
-            FMath::Square(IslandCullDistance))
+        const TPair<float, int32>& Entry = CachedSortPairs[Rank];
+        const bool bShouldBeVisible = (Rank < BoundedMaxVisible) && (Entry.Key <= MaxCullDistSq);
+        if (AActor* Island = MaterializedIslands[Entry.Value].IslandActor)
         {
-            VisibleIndices.Add(Index);
-        }
-    }
-
-    for (int32 Index = 0; Index < MaterializedIslands.Num(); ++Index)
-    {
-        if (AActor* Island = MaterializedIslands[Index].IslandActor)
-        {
-            Island->SetActorHiddenInGame(!VisibleIndices.Contains(Index));
-            Island->SetActorEnableCollision(VisibleIndices.Contains(Index));
+            if (Island->IsHidden() == bShouldBeVisible)
+            {
+                Island->SetActorHiddenInGame(!bShouldBeVisible);
+                Island->SetActorEnableCollision(bShouldBeVisible);
+            }
         }
     }
 }
@@ -99,5 +109,16 @@ void AUnwrittenIslandSpawner::RefreshDistanceCulling()
 void AUnwrittenIslandSpawner::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    RefreshDistanceCulling();
+    if (MaterializedIslands.IsEmpty())
+    {
+        return;
+    }
+
+    const FVector ReferenceLocation = CullingReferenceActor
+        ? CullingReferenceActor->GetActorLocation()
+        : GetActorLocation();
+    if (!bHasLastCullingLocation || FVector::DistSquared(ReferenceLocation, LastCullingRefLocation) >= 2500.0f)
+    {
+        RefreshDistanceCulling();
+    }
 }
