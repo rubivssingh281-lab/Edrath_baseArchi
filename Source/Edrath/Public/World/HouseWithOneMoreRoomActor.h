@@ -2,10 +2,18 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Core/EdrathInteractableInterface.h"
 #include "HouseWithOneMoreRoomActor.generated.h"
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHouseRoomMaterializedSignature, int32, TotalRoomCount, bool, bAtrocityRoomUnlocked);
+
+/**
+ * AHouseWithOneMoreRoomActor
+ * Procedurally appends forgotten architectural chambers as the homeowner's suppressed
+ * atrocities are recollected across Side Quest: The House with One More Room.
+ */
 UCLASS()
-class EDRATH_API AHouseWithOneMoreRoomActor : public AActor
+class EDRATH_API AHouseWithOneMoreRoomActor : public AActor, public IEdrathInteractableInterface
 {
     GENERATED_BODY()
 
@@ -18,6 +26,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|SideQuests")
     FVector RoomExtensionOffset = FVector(800.0f, 0.0f, 0.0f);
 
+    UPROPERTY(BlueprintAssignable, Category="Edrath|SideQuests")
+    FOnHouseRoomMaterializedSignature OnHouseRoomMaterialized;
+
     UFUNCTION(BlueprintCallable, Category="Edrath|SideQuests")
     AActor* OnOwnerRememberedSpawnNextRoom();
 
@@ -29,6 +40,12 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Edrath|SideQuests")
     bool IsFinalAtrocityRoomUnlocked() const { return bFinalAtrocityRoomUnlocked; }
+
+    // IEdrathInteractableInterface
+    virtual bool CanInteract_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionPrompt_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionTargetName_Implementation() const override;
+    virtual bool ExecuteInteraction_Implementation(AActor* Interactor) override;
 
 private:
     UPROPERTY()

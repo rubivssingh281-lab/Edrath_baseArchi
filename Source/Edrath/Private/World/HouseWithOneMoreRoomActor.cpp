@@ -1,5 +1,8 @@
 #include "World/HouseWithOneMoreRoomActor.h"
+#include "Core/EdrathTelemetrySubsystem.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Narrative/EdrathQuestSubsystem.h"
 
 AHouseWithOneMoreRoomActor::AHouseWithOneMoreRoomActor()
 {
@@ -18,6 +21,7 @@ AActor* AHouseWithOneMoreRoomActor::OnOwnerRememberedSpawnNextRoom()
     if (Room)
     {
         SpawnedRooms.Add(Room);
+        OnHouseRoomMaterialized.Broadcast(SpawnedRooms.Num(), bFinalAtrocityRoomUnlocked);
     }
     return Room;
 }
@@ -29,5 +33,51 @@ bool AHouseWithOneMoreRoomActor::UnlockFinalAtrocityRoom()
         return false;
     }
     bFinalAtrocityRoomUnlocked = true;
+
+    if (const UWorld* World = GetWorld())
+    {
+        if (UGameInstance* GI = World->GetGameInstance())
+        {
+            if (UEdrathTelemetrySubsystem* Telemetry = GI->GetSubsystem<UEdrathTelemetrySubsystem>())
+            {
+                Telemetry->RecordBreadcrumb(
+                    TEXT("SideQuest"),
+                    TEXT("HouseWithOneMoreRoom final atrocity chamber unlocked."));
+            }
+        }
+    }
+
+    OnHouseRoomMaterialized.Broadcast(SpawnedRooms.Num(), true);
     return true;
+}
+
+bool AHouseWithOneMoreRoomActor::CanInteract_Implementation(AActor* Interactor) const
+{
+    return IsValid(Interactor) && !bFinalAtrocityRoomUnlocked;
+}
+
+FText AHouseWithOneMoreRoomActor::GetInteractionPrompt_Implementation(AActor*) const
+{
+    return NSLOCTEXT("EdrathInteraction", "HouseThresholdPrompt", "[E] Probe Suppressed Room Threshold");
+}
+
+FText AHouseWithOneMoreRoomActor::GetInteractionTargetName_Implementation() const
+{
+    return NSLOCTEXT("EdrathInteraction", "HouseTargetName", "Suppressed Wing Threshold");
+}
+
+bool AHouseWithOneMoreRoomActor::ExecuteInteraction_Implementation(AActor*)
+{
+    if (const UWorld* World = GetWorld())
+    {
+        if (UGameInstance* GI = World->GetGameInstance())
+        {
+            if (UEdrathQuestSubsystem* Quests = GI->GetSubsystem<UEdrathQuestSubsystem>())
+            {
+                Quests->BindHouseWithOneMoreRoom(this);
+                return Quests->RegisterHouseOwnerRecollection();
+            }
+        }
+    }
+    return OnOwnerRememberedSpawnNextRoom() != nullptr;
 }

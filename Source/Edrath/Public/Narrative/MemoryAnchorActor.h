@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
+#include "Core/EdrathInteractableInterface.h"
 #include "Core/EdrathTypes.h"
 #include "MemoryAnchorActor.generated.h"
 
@@ -17,7 +18,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnMemoryAnchorAlteredSignature, 
  * state (FWorldMutationState) via UEdrathNarrativeSubsystem::RecordForestMutation.
  */
 UCLASS()
-class EDRATH_API AMemoryAnchorActor : public AActor
+class EDRATH_API AMemoryAnchorActor : public AActor, public IEdrathInteractableInterface
 {
     GENERATED_BODY()
 
@@ -36,12 +37,21 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Memory")
     FText CurrentMemoryDescription;
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Memory")
+    FText RewrittenOutcomeDescription = FText::FromString(TEXT("Hollowgreen timeline root rewritten."));
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|Memory")
     FOnMemoryAnchorAlteredSignature OnMemoryAnchorAltered;
 
     /** Alters the memory anchor, rewriting this historical realm and updating parent forest mutation state. */
     UFUNCTION(BlueprintCallable, Category="Edrath|Memory")
     bool AlterAnchor(AActor* InstigatorActor, FText NewDescription);
+
+    // IEdrathInteractableInterface
+    virtual bool CanInteract_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionPrompt_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionTargetName_Implementation() const override;
+    virtual bool ExecuteInteraction_Implementation(AActor* Interactor) override;
 
     UFUNCTION(BlueprintPure, Category="Edrath|Memory")
     bool IsAltered() const { return bIsAnchorAltered; }
