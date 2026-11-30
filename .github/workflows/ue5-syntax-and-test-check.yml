@@ -76,5 +76,11 @@ jobs:
       - name: Lint MemoryAPI with Ruff (Async & Bandit AppSec rules)
         run: uv run ruff check app tests
 
-      - name: Run FastAPI Bi-Temporal & Hybrid RRF Pytest Suite
+      - name: Run FastAPI Bi-Temporal, Hybrid RRF & Telemetry Pytest Suite
         run: uv run pytest -v
+
+      - name: Verify Container Assets and Zero Transient DB Artifacts
+        run: |
+          set -euo pipefail
+          test -f Dockerfile -a -f docker-compose.yml -a -f .dockerignore
+          ! find . -maxdepth 2 -name '*.db*' | grep -q .

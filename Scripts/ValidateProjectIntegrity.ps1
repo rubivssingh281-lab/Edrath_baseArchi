@@ -177,6 +177,38 @@ foreach ($Rule in @('\*\.uasset.*lockable', '\*\.umap.*lockable', '\*\.fbx filte
 }
 Report-Ok "Git LFS lockable asset tracking rules verified."
 
+# 9. Automation Test Class Uniqueness Check
+$TestFiles = Get-ChildItem -Path (Join-Path $PrivateRoot "Tests") -Recurse -Filter "*.cpp" -ErrorAction SilentlyContinue
+$TestNames = @{}
+$DupTestCount = 0
+foreach ($TF in $TestFiles) {
+    $TRaw = (Get-Content -Path $TF.FullName) -join "`n"
+    $TMatches = [regex]::Matches($TRaw, 'IMPLEMENT_SIMPLE_AUTOMATION_TEST\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)')
+    foreach ($TM in $TMatches) {
+        $TName = $TM.Groups[1].Value
+        if ($TestNames.ContainsKey($TName)) {
+            Report-Error "Duplicate UE Automation Test class '$TName' in $($TF.FullName)"
+            $DupTestCount++
+        } else {
+            $TestNames[$TName] = $TF.FullName
+        }
+    }
+}
+if ($DupTestCount -eq 0) {
+    Report-Ok "Verified $($TestNames.Count) unique UE Automation Test suites with zero collisions."
+}
+
+# 10. Memory & Telemetry Microservice Hygiene Check
+$ApiRoot = Join-Path $ProjectRoot "Services/MemoryAPI"
+if (Test-Path (Join-Path $ApiRoot "app/main.py")) {
+    $StrayDbs = Get-ChildItem -Path $ApiRoot -Filter "*.db*" -ErrorAction SilentlyContinue
+    if ($StrayDbs.Count -gt 0) {
+        Report-Error "Transient SQLite files found in Services/MemoryAPI/: $($StrayDbs.Name -join ', ')"
+    } else {
+        Report-Ok "Services/MemoryAPI/ verified clean (app/main.py present, zero transient *.db* artifacts)."
+    }
+}
+
 Write-Host "`n==========================================================" -ForegroundColor Cyan
 if ($Failures -eq 0) {
     Write-Host "   INTEGRITY CHECK PASSED (0 ERRORS)                     " -ForegroundColor Green

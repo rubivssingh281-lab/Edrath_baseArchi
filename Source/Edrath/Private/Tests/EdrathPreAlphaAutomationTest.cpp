@@ -66,6 +66,11 @@
 #include "Character/KaelInteractionScannerComponent.h"
 #include "Character/MaevraPursuerBossCharacter.h"
 #include "Narrative/EdrathMemoryBridgeSubsystem.h"
+#include "Narrative/MemoryReconstructionAnchor.h"
+#include "Core/EdrathGameModeBase.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
     FEdrathPreAlphaVerticalSliceTest,
@@ -594,118 +599,6 @@ bool FEdrathQuestAndCompanionSystemsTest::RunTest(const FString&)
         TestTrue(TEXT("Save slot must exist on disk"), SaveSubsystem->DoesSaveSlotExist(TEXT("PreAlpha_TestSlot"), 0));
         TestTrue(TEXT("Load from slot must succeed"), SaveSubsystem->LoadGameFromSlot(TEXT("PreAlpha_TestSlot"), 0));
         SaveSubsystem->DeleteSaveSlot(TEXT("PreAlpha_TestSlot"), 0);
-    }
-
-    TestWorld->DestroyWorld(false);
-    return !HasAnyErrors();
-}
-
-
-
-
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-    FEdrathHUDAndForensicUIVerificationTest,
-    "Edrath.PreAlpha.HUDAndForensicUIVerification",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FEdrathHUDAndForensicUIVerificationTest::RunTest(const FString&)
-{
-    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
-    if (!TestWorld)
-    {
-        AddError(TEXT("Test world must be created"));
-        return false;
-    }
-
-    UGameInstance* GameInstance = NewObject<UGameInstance>(TestWorld);
-    TestWorld->SetGameInstance(GameInstance);
-    GameInstance->Init();
-
-    // 1. Verify Black Clock HUD Widget state updates
-    UBlackClockWidget* ClockWidget = NewObject<UBlackClockWidget>(TestWorld);
-    TestNotNull(TEXT("Black Clock HUD Widget must instantiate"), ClockWidget);
-    if (ClockWidget)
-    {
-        ClockWidget->UpdateClockStability(75.0f, 100.0f);
-        TestEqual(TEXT("Clock stability percent must match"), ClockWidget->GetDisplayedStabilityPercent(), 75.0f);
-
-        ClockWidget->UpdateTimelineState(ETimelineState::RejectedTimeline);
-        TestEqual(TEXT("Timeline state must reflect RejectedTimeline"),
-            ClockWidget->GetDisplayedTimelineState(), ETimelineState::RejectedTimeline);
-
-        ClockWidget->UpdateRegionalInstability(38.0f);
-        TestEqual(TEXT("Regional instability score must match"),
-            ClockWidget->GetDisplayedRegionalInstability(), 38.0f);
-    }
-
-    // 2. Verify Forensic Ledger Evidence Population & Filtering
-    UEdrathNarrativeSubsystem* Narrative = GameInstance->GetSubsystem<UEdrathNarrativeSubsystem>();
-    TestNotNull(TEXT("Narrative subsystem must be valid for UI tests"), Narrative);
-    if (Narrative)
-    {
-        Narrative->AddOrMutateEvidence(
-            EdrathGameplayTags::Twist1,
-            FText::FromString(TEXT("Handwriting matches ancient archive ledger")),
-            true);
-        Narrative->AddOrMutateEvidence(
-            EdrathGameplayTags::Twist2,
-            FText::FromString(TEXT("Portrait of Kael with scratched-out companion face")),
-            true);
-        Narrative->AddOrMutateEvidence(
-            EdrathGameplayTags::QuestAct1Crypt,
-            FText::FromString(TEXT("Priest skeletal remains verified dead 114 years")),
-            false);
-
-        UForensicLedgerWidget* LedgerWidget = NewObject<UForensicLedgerWidget>(TestWorld);
-        TestNotNull(TEXT("Forensic Ledger Widget must instantiate"), LedgerWidget);
-        if (LedgerWidget)
-        {
-            LedgerWidget->RefreshEvidenceList();
-            TestEqual(TEXT("Total clues in ledger must be 3"), LedgerWidget->GetTotalCluesCount(), 3);
-            TestEqual(TEXT("Twist clues in ledger must be 2"), LedgerWidget->GetTwistCluesCount(), 2);
-
-            LedgerWidget->SetFilterMode(EForensicLedgerFilter::TwistCluesOnly);
-            TestEqual(TEXT("Filtered twist clues count must be 2"), LedgerWidget->GetFilteredEvidenceList().Num(), 2);
-
-            FEdrathEvidenceRecord SelectedClue;
-            TestTrue(TEXT("Selecting evidence by tag must succeed"),
-                LedgerWidget->SelectEvidenceByTag(EdrathGameplayTags::Twist1));
-            TestTrue(TEXT("Retrieved selected evidence must be valid"),
-                LedgerWidget->GetSelectedEvidence(SelectedClue));
-            TestEqual(TEXT("Selected clue tag must match"),
-                SelectedClue.EvidenceTag, EdrathGameplayTags::Twist1);
-        }
-    }
-
-    // 3. Verify Memory Reconstruction Dialogue Widget
-    UMemoryDialogueWidget* DialogueWidget = NewObject<UMemoryDialogueWidget>(TestWorld);
-    TestNotNull(TEXT("Memory Dialogue Widget must instantiate"), DialogueWidget);
-    if (DialogueWidget)
-    {
-        TArray<FText> Choices;
-        Choices.Add(FText::FromString(TEXT("Examine Priest Sarcophagus")));
-        Choices.Add(FText::FromString(TEXT("Confront with 114-Year-Old Ledger")));
-
-        DialogueWidget->DisplayDialogue(
-            FText::FromString(TEXT("Memory of Father Aaron")),
-            FText::FromString(TEXT("You walked these crypts before you were born, Kael.")),
-            Choices);
-
-        TestTrue(TEXT("Dialogue must be marked active"), DialogueWidget->IsDialogueActive());
-        TestEqual(TEXT("Dialogue choices count must be 2"), DialogueWidget->GetCurrentChoices().Num(), 2);
-        TestTrue(TEXT("Choosing valid choice index must succeed"), DialogueWidget->ChooseOption(0));
-
-        DialogueWidget->Dismiss();
-        TestFalse(TEXT("Dialogue must be inactive after dismissal"), DialogueWidget->IsDialogueActive());
-    }
-
-    // 4. Verify AEdrathHUD Actor
-    AEdrathHUD* EdrathHUD = TestWorld->SpawnActor<AEdrathHUD>();
-    TestNotNull(TEXT("AEdrathHUD actor must spawn"), EdrathHUD);
-    if (EdrathHUD)
-    {
-        TestFalse(TEXT("Forensic ledger must be initially closed"), EdrathHUD->IsForensicLedgerOpen());
     }
 
     TestWorld->DestroyWorld(false);
@@ -3549,6 +3442,154 @@ bool FEdrathAshenNpcAndSaveBridgeTest::RunTest(const FString&)
         TestTrue(TEXT("Save snapshot JSON must encode settlement_day"), SnapshotJson.Contains(TEXT("\"settlement_day\":5")));
         TestTrue(TEXT("Save snapshot JSON must encode Broken loop graph edge"), SnapshotJson.Contains(TEXT("\"object_value\":\"Broken\"")));
         TestTrue(TEXT("Save snapshot JSON must encode companions array"), SnapshotJson.Contains(TEXT("\"companions\":[")));
+    }
+
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathMemoryAnchorsAndInteractionTest,
+    "Edrath.World.MemoryAnchorsAndHouseInteractionTest",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathMemoryAnchorsAndInteractionTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UGameInstance* GameInstance = NewObject<UGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->Init();
+
+    UEdrathNarrativeSubsystem* Narrative = GameInstance->GetSubsystem<UEdrathNarrativeSubsystem>();
+    UEdrathTelemetrySubsystem* Telemetry = GameInstance->GetSubsystem<UEdrathTelemetrySubsystem>();
+    AKaelCharacter* Kael = TestWorld->SpawnActor<AKaelCharacter>();
+    AMemoryReconstructionAnchor* ReconAnchor = TestWorld->SpawnActor<AMemoryReconstructionAnchor>();
+    AMemoryAnchorActor* HollowAnchor = TestWorld->SpawnActor<AMemoryAnchorActor>();
+    AHouseWithOneMoreRoomActor* HouseActor = TestWorld->SpawnActor<AHouseWithOneMoreRoomActor>();
+
+    TestNotNull(TEXT("Kael must spawn cleanly"), Kael);
+    TestNotNull(TEXT("MemoryReconstructionAnchor must spawn"), ReconAnchor);
+    TestNotNull(TEXT("MemoryAnchorActor must spawn"), HollowAnchor);
+    TestNotNull(TEXT("HouseWithOneMoreRoomActor must spawn"), HouseActor);
+
+    if (Kael && ReconAnchor && HollowAnchor && HouseActor && Narrative && Telemetry)
+    {
+        Telemetry->ClearQueue();
+
+        // 1. MemoryReconstructionAnchor implements IEdrathInteractableInterface & reconstructs via Kael
+        TestTrue(TEXT("ReconAnchor implements IEdrathInteractableInterface"),
+            ReconAnchor->GetClass()->ImplementsInterface(UEdrathInteractableInterface::StaticClass()));
+        ReconAnchor->MemoryAnchorTag = EdrathGameplayTags::Twist1;
+        ReconAnchor->OriginalMemoryOwnerNPC = TEXT("PriestOfVeyl");
+        TestTrue(TEXT("ReconAnchor accepts interaction before activation"),
+            IEdrathInteractableInterface::Execute_CanInteract(ReconAnchor, Kael));
+        TestTrue(TEXT("Executing interaction on ReconAnchor activates BlackClock reconstruction"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(ReconAnchor, Kael));
+        TestTrue(TEXT("ReconAnchor marks bHasBeenReconstructed=true"), ReconAnchor->bHasBeenReconstructed);
+        TestFalse(TEXT("Non-replayable ReconAnchor blocks duplicate interaction"),
+            IEdrathInteractableInterface::Execute_CanInteract(ReconAnchor, Kael));
+
+        // 2. Hollowgreen AMemoryAnchorActor scanner interaction + forest mutation + telemetry logging
+        TestTrue(TEXT("HollowAnchor implements IEdrathInteractableInterface"),
+            HollowAnchor->GetClass()->ImplementsInterface(UEdrathInteractableInterface::StaticClass()));
+        HollowAnchor->AnchorTag = EdrathGameplayTags::Twist3;
+        TestTrue(TEXT("Executing interaction rewrites HollowAnchor"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(HollowAnchor, Kael));
+        TestTrue(TEXT("HollowAnchor marks IsAltered=true"), HollowAnchor->IsAltered());
+        TestEqual(TEXT("Narrative forest mutation increments to v1"),
+            Narrative->GetForestMutationVersion(EdrathGameplayTags::Twist3), 1);
+        TestEqual(TEXT("Altering memory anchor queues 1 MemoryMutation telemetry event"),
+            Telemetry->GetQueuedEventCount(), 1);
+
+        // 3. HouseWithOneMoreRoomActor scanner contract
+        TestTrue(TEXT("HouseActor implements IEdrathInteractableInterface"),
+            HouseActor->GetClass()->ImplementsInterface(UEdrathInteractableInterface::StaticClass()));
+        TestTrue(TEXT("Final atrocity unlock returns true once"), HouseActor->UnlockFinalAtrocityRoom());
+        TestFalse(TEXT("House disables threshold interaction once atrocity chamber unlocks"),
+            IEdrathInteractableInterface::Execute_CanInteract(HouseActor, Kael));
+    }
+
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathTelemetryHttpAndGameModeActTest,
+    "Edrath.Core.TelemetryHttpSerializationAndGameModeActTest",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathTelemetryHttpAndGameModeActTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UGameInstance* GameInstance = NewObject<UGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->Init();
+
+    UEdrathTelemetrySubsystem* Telemetry = GameInstance->GetSubsystem<UEdrathTelemetrySubsystem>();
+    UEdrathNarrativeSubsystem* Narrative = GameInstance->GetSubsystem<UEdrathNarrativeSubsystem>();
+    UEdrathWeatherSubsystem* Weather = GameInstance->GetSubsystem<UEdrathWeatherSubsystem>();
+    UEdrathQuestSubsystem* Quests = GameInstance->GetSubsystem<UEdrathQuestSubsystem>();
+
+    TestNotNull(TEXT("Telemetry must instantiate"), Telemetry);
+    TestNotNull(TEXT("Narrative must instantiate"), Narrative);
+    TestNotNull(TEXT("Weather must instantiate"), Weather);
+    TestNotNull(TEXT("Quests must instantiate"), Quests);
+
+    if (Telemetry && Narrative && Weather && Quests)
+    {
+        // 1. SSRF guard verification
+        TestTrue(TEXT("Localhost FastAPI URL must pass telemetry SSRF guard"),
+            Telemetry->IsTelemetryUrlSafe(TEXT("http://127.0.0.1:8000")));
+        TestFalse(TEXT("Cloud metadata IP must be blocked"),
+            Telemetry->IsTelemetryUrlSafe(TEXT("http://169.254.169.254/latest/meta-data/")));
+        TestFalse(TEXT("file:// URI must be blocked"),
+            Telemetry->IsTelemetryUrlSafe(TEXT("file:///C:/Windows/win.ini")));
+
+        // 2. GameMode Act transitions sync chapter & weather cleanly
+        AEdrathGameModeBase* GM = TestWorld->SpawnActor<AEdrathGameModeBase>();
+        TestNotNull(TEXT("AEdrathGameModeBase spawns cleanly"), GM);
+        if (GM)
+        {
+            TestTrue(TEXT("TransitionToAct(4, Nhal) succeeds"), GM->TransitionToAct(4, EEdrathRegion::Nhal));
+            TestEqual(TEXT("Narrative chapter advances to 4"), Narrative->ActiveNarrativeChapter, 4);
+            TestEqual(TEXT("Weather shifts to Act 4 NhalGeothermalSteam"),
+                Weather->GetActiveWeatherType(), EEdrathWeatherType::NhalGeothermalSteam);
+        }
+
+        // 3. Escape-safe JSON serialization & Quest -> Telemetry hook
+        Telemetry->ClearQueue();
+        Telemetry->RecordNarrativeChoice(EdrathGameplayTags::Act2, TEXT("Quote \"Spared\" & Trust"));
+        TestTrue(TEXT("Resolving quest automatically logs NarrativeChoice telemetry"),
+            Quests->ResolveBuriedFuture(true));
+        TestEqual(TEXT("Two telemetry events queued cleanly"), Telemetry->GetQueuedEventCount(), 2);
+
+        const FString BatchJson = Telemetry->FlushAndSerializeTelemetryBatch();
+        TSharedPtr<FJsonObject> ParsedBatch;
+        const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(BatchJson);
+        TestTrue(TEXT("Flushed telemetry batch must be valid JSON even with escaped quotes"),
+            FJsonSerializer::Deserialize(Reader, ParsedBatch) && ParsedBatch.IsValid());
+
+        if (ParsedBatch.IsValid())
+        {
+            int32 ParsedChapter = 0;
+            TestTrue(TEXT("Batch JSON encodes synced Narrative chapter"),
+                ParsedBatch->TryGetNumberField(TEXT("chapter"), ParsedChapter) && ParsedChapter == 4);
+            const TArray<TSharedPtr<FJsonValue>>* EvArr = nullptr;
+            TestTrue(TEXT("Batch JSON encodes 2 structured event objects"),
+                ParsedBatch->TryGetArrayField(TEXT("events"), EvArr) && EvArr && EvArr->Num() == 2);
+        }
     }
 
     TestWorld->DestroyWorld(false);
