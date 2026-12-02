@@ -66,6 +66,8 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 24** | **Black Clock & Side-Quest Scanner Interactables + Campaign Act Orchestrator** | `AMemoryReconstructionAnchor`, `AMemoryAnchorActor`, `AHouseWithOneMoreRoomActor`, `AEdrathGameModeBase` | `FEdrathMemoryAnchorsAndInteractionTest` |
 | **Phase 25** | **Escape-Safe HTTP Telemetry Pipeline, Playtest Hotspot Analytics & Validator Parity** | `UEdrathTelemetrySubsystem`, `Services/MemoryAPI/app/api/v1/endpoints/telemetry.py`, `Scripts/ValidateProjectIntegrity.ps1` | `test_telemetry_api.py`, `FEdrathTelemetryHttpAndGameModeActTest` |
 | **Phase 26** | **Full-Stack Performance Optimization (LRU RRF, SQL Push-Down, Tick Dormancy & Branchless HLSL)** | `FEdrathNetworkUtils`, `Services/MemoryAPI/app/services/hybrid_rag.py`, `Shaders/*.usf` | `pytest` (`12 passed`), `ruff` (`UP,PERF,SIM,I`), `FEdrathSystemOptimizationRegressionTest` |
+| **Phase 27** | **Companion Scanner Interaction, Boss-Act Orchestration & Acts 2–6 World Manifests** | `AEdrathCompanionCharacter`, `AFirstArchivistBossCharacter`, `Act2`–`Act6` Directors, `L_Campaign_Acts2_6_Manifest.json` | `FEdrathCompanionInteractAndCampaignActsTest` |
+| **Phase 28** | **Prometheus RED Metrics, Embedding Cache Telemetry & Versioned Readiness** | `Services/MemoryAPI/app/core/metrics.py`, `app/main.py` (`/metrics`, `/readyz`) | `tests/test_observability.py` (`13 passed`), PR Code Review & Merge |
 
 ---
 
@@ -1919,3 +1921,17 @@ The end-to-end codebase optimization sweep across Python FastAPI, UE5 C++ subsys
 | **3** | `perf(ue5): eliminate idle actor ticks, world-wide shift scans, roof mesh lookups & culling allocs` | Tick dormancy (`BeliefBuilding`, `TransitionVolume`, `BlackClock`), weak `PossibilityShiftActor` registry, cached `CachedRoofMeshes`, `IslandSpawner` `4 Hz` threshold culling, `TerrainIK` `30 Hz` & `SliceDirector` `10 Hz` cadences |
 | **4** | `perf(shaders): remove dynamic HLSL dissolve branch and replace pow() with fast ALU chains` | Branchless `PossibilityDissolve.usf`, cube/quartic multiplies in `MemoryEchoGhost.usf`, scalarized blends in `PackedRGBACustomizer.usf` |
 | **5** | `test(perf-docs): add optimization regression suite, update CHANGELOG/README & verify full stack` | `FEdrathSystemOptimizationRegressionTest`, `CHANGELOG.md` (`[0.21.0]`), `README.md` Phase 26 & Stage 5 milestone log |
+
+---
+
+## 17. Stage 6 — Companion Agency, Multi-Act Campaign Continuum & Service Observability (PR Workflow)
+
+Completed the full companion-interaction loop, Acts 2–6 campaign manifest & boss orchestration, and FastAPI Prometheus observability across **5 sequential commits** on `feature/stage6-companions-acts-observability`, code-reviewed and merged via Pull Request into `main`:
+
+| Commit # | Conventional Commit Scope | Deliverables |
+| :---: | :--- | :--- |
+| **1** | `feat(companions): implement scanner interactable, cloud-memory dialogue & narrative sync` | `AEdrathCompanionCharacter` (`IEdrathInteractableInterface`, `ConverseWithCompanion`, `SyncRelationshipToNarrativeAndTelemetry`) |
+| **2** | `feat(campaign): wire FirstArchivistBoss feedback and Acts 2-6 directors into GameMode/Telemetry` | `AEdrathGameModeBase::SyncCampaignActForWorld`, `AFirstArchivistBossCharacter` (`bCanEverTick = false`, `PoiseShatter`), `Act2`–`Act6` directors |
+| **3** | `feat(observability): add Prometheus /metrics endpoint, embedding cache counters & readyz version` | `app/core/metrics.py`, `GET /metrics` (`text/plain` v0.0.4), versioned `/readyz`, `tests/test_observability.py` |
+| **4** | `feat(campaign-e2e): add Acts 2-6 World Partition manifests & Companion/Campaign E2E automation tests` | `Content/Maps/Campaign_Acts2_6/L_Campaign_Acts2_6_Manifest.json`, `FEdrathCompanionInteractAndCampaignActsTest` |
+| **5** | `docs(stage6): update CHANGELOG, README & MemoryAPI observability docs` | `CHANGELOG.md` (`[0.22.0]`), `README.md`, `Services/MemoryAPI/README.md` |
