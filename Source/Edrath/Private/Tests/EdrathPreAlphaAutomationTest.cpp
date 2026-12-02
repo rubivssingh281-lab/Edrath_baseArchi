@@ -3676,6 +3676,106 @@ bool FEdrathSystemOptimizationRegressionTest::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathCompanionInteractAndCampaignActsTest,
+    "Edrath.Campaign.CompanionInteractAndActsPipelineTest",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathCompanionInteractAndCampaignActsTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UGameInstance* GameInstance = NewObject<UGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->Init();
+
+    UEdrathNarrativeSubsystem* Narrative = GameInstance->GetSubsystem<UEdrathNarrativeSubsystem>();
+    UEdrathTelemetrySubsystem* Telemetry = GameInstance->GetSubsystem<UEdrathTelemetrySubsystem>();
+    TestNotNull(TEXT("NarrativeSubsystem instantiates cleanly"), Narrative);
+    TestNotNull(TEXT("TelemetrySubsystem instantiates cleanly"), Telemetry);
+
+    AKaelCharacter* Kael = TestWorld->SpawnActor<AKaelCharacter>();
+    AEdrathCompanionCharacter* Ilyra = TestWorld->SpawnActor<AEdrathCompanionCharacter>();
+    TestNotNull(TEXT("Kael spawns cleanly"), Kael);
+    TestNotNull(TEXT("Companion Ilyra spawns cleanly"), Ilyra);
+
+    if (Kael && Ilyra && Narrative && Telemetry)
+    {
+        Telemetry->ClearQueue();
+
+        // 1. Companion implements IEdrathInteractableInterface and syncs resolution -> Narrative
+        Ilyra->CompanionID = TEXT("Ilyra");
+        TestTrue(TEXT("Companion implements IEdrathInteractableInterface"),
+            Ilyra->GetClass()->ImplementsInterface(UEdrathInteractableInterface::StaticClass()));
+        TestTrue(TEXT("Companion accepts interaction from Kael"),
+            IEdrathInteractableInterface::Execute_CanInteract(Ilyra, Kael));
+
+        const FString PromptPacket = Ilyra->ConverseWithCompanion(Kael, TEXT("Do you remember Veyl?"));
+        TestTrue(TEXT("Companion prompt packet contains Character=Ilyra"),
+            PromptPacket.Contains(TEXT("Character=Ilyra")));
+
+        TestTrue(TEXT("Resolving Ilyra reconciliation succeeds"),
+            Ilyra->ResolveIlyraOutcome(EIlyraResolution::Reconciliation));
+        const FCompanionRelationshipState* HydratedIlyra = Narrative->GetCompanionStates().Find(TEXT("Ilyra"));
+        TestNotNull(TEXT("Hydrated Ilyra relationship exists in Narrative"), HydratedIlyra);
+        if (HydratedIlyra)
+        {
+            TestEqual(TEXT("Narrative loyalty syncs to 85.0f"), HydratedIlyra->Loyalty, 85.0f);
+        }
+
+        // 2. Act 2 -> Act 6 chapter transitions + FirstArchivistBoss zero idle Tick + Ending telemetry
+        AAct2VeylCourtDirector* Act2Dir = TestWorld->SpawnActor<AAct2VeylCourtDirector>();
+        AAct3HollowgreenDirector* Act3Dir = TestWorld->SpawnActor<AAct3HollowgreenDirector>();
+        AAct4NhalDirector* Act4Dir = TestWorld->SpawnActor<AAct4NhalDirector>();
+        AAct5CrownOfWinterDirector* Act5Dir = TestWorld->SpawnActor<AAct5CrownOfWinterDirector>();
+        AAct6UnwrittenSeaDirector* Act6Dir = TestWorld->SpawnActor<AAct6UnwrittenSeaDirector>();
+        AFirstArchivistBossCharacter* Archivist = TestWorld->SpawnActor<AFirstArchivistBossCharacter>();
+
+        if (Act2Dir && Act3Dir && Act4Dir && Act5Dir && Act6Dir && Archivist)
+        {
+            TestFalse(TEXT("FirstArchivistBoss has zero unused idle Tick"),
+                Archivist->IsActorTickEnabled());
+
+            Act2Dir->InitializeAct2(Kael, nullptr);
+            TestEqual(TEXT("Act2 sets Narrative chapter to 2"), Narrative->ActiveNarrativeChapter, 2);
+
+            Act3Dir->InitializeAct3(Kael, nullptr);
+            TestEqual(TEXT("Act3 sets Narrative chapter to 3"), Narrative->ActiveNarrativeChapter, 3);
+
+            Act4Dir->InitializeAct4(Kael, nullptr);
+            TestEqual(TEXT("Act4 sets Narrative chapter to 4"), Narrative->ActiveNarrativeChapter, 4);
+
+            Act5Dir->InitializeAct5(Kael, nullptr);
+            TestEqual(TEXT("Act5 sets Narrative chapter to 5"), Narrative->ActiveNarrativeChapter, 5);
+
+            Act6Dir->InitializeAct6(Kael, nullptr);
+            TestEqual(TEXT("Act6 sets Narrative chapter to 6"), Narrative->ActiveNarrativeChapter, 6);
+
+            // Auto-transition Act 6 upon Boss OnBossDefeated delegate firing through full phase flow
+            TestTrue(TEXT("Act6 initiates Archivist boss battle"),
+                Act6Dir->InitiateFirstArchivistBattle(Archivist));
+            Archivist->ApplyBossDamage(400.0f, false);
+            Archivist->ApplyBossDamage(200.0f, true);
+            Archivist->ApplyBossDamage(900.0f, false);
+            TestTrue(TEXT("Archivist reaches Defeated state"), Archivist->IsDefeated());
+            TestTrue(TEXT("Act6 automatically records Archivist defeated on boss delegate"),
+                Act6Dir->IsArchivistDefeated());
+
+            Act6Dir->SelectFinalEnding(EEdrathEndingType::MortalWorld);
+            TestEqual(TEXT("Ending telemetry event logged into queue"),
+                Telemetry->GetQueuedEventCount(), 1);
+        }
+    }
+
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
 
 
 

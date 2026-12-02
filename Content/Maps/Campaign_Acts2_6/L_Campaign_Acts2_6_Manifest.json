@@ -1,0 +1,76 @@
+{
+  "CampaignName": "L_Campaign_Acts2_6_FullContinuum",
+  "EngineTarget": "Unreal Engine 5.5+",
+  "GameModeClass": "/Script/Edrath.EdrathGameModeBase",
+  "WorldPartition": {
+    "Enabled": true,
+    "CellSize": 12800,
+    "LoadingRange": 25600,
+    "OneFilePerActor": true,
+    "SharedDataLayers": [
+      "DataLayer_PresentTimeline",
+      "DataLayer_RejectedTimeline",
+      "DataLayer_MemoryEcho"
+    ]
+  },
+  "Acts": [
+    {
+      "ActNumber": 2,
+      "Name": "Act II — Veyl Court Conspiracy",
+      "Region": "Veyl",
+      "DirectorClass": "AAct2VeylCourtDirector",
+      "WeatherProfile": "VeylPossibilityFog",
+      "KeyActors": [
+        { "Class": "ABeliefBuildingActor", "Role": "VeylGrandCathedral" },
+        { "Class": "AMaevraPursuerBossCharacter", "Role": "PursuerMaevra" },
+        { "Class": "AEdrathCompanionCharacter", "Role": "Companion_Ilyra", "CompanionID": "Ilyra" }
+      ]
+    },
+    {
+      "ActNumber": 3,
+      "Name": "Act III — Hollowgreen Memory Realms",
+      "Region": "Hollowgreen",
+      "DirectorClass": "AAct3HollowgreenDirector",
+      "WeatherProfile": "HollowgreenSporeRain",
+      "KeyActors": [
+        { "Class": "AMemoryFruitTreeActor", "Role": "HeartMemoryTree" },
+        { "Class": "AMemoryAnchorActor", "Role": "HollowgreenRootAnchor" },
+        { "Class": "AEdrathCompanionCharacter", "Role": "Companion_Orren", "CompanionID": "Orren" }
+      ]
+    },
+    {
+      "ActNumber": 4,
+      "Name": "Act IV — Subterranean Nhal & The Shadowless Expanse",
+      "Region": "Nhal",
+      "DirectorClass": "AAct4NhalDirector",
+      "WeatherProfile": "NhalGeothermalSteam",
+      "KeyActors": [
+        { "Class": "ANhalFactionManager", "Role": "NhalFactionController" },
+        { "Class": "AAshenNPCCharacter", "Role": "ShadowlessWitness" },
+        { "Class": "ATombSarcophagusActor", "Role": "EarliestErasureTomb" }
+      ]
+    },
+    {
+      "ActNumber": 5,
+      "Name": "Act V — Crown of Winter & Conscious Archive",
+      "Region": "CrownOfWinter",
+      "DirectorClass": "AAct5CrownOfWinterDirector",
+      "WeatherProfile": "CrownBlizzard",
+      "KeyActors": [
+        { "Class": "AEdrathInteriorTransitionVolume", "Role": "TimeDilatedChamber" },
+        { "Class": "AEdrathCompanionCharacter", "Role": "Companion_Senn", "CompanionID": "Senn" }
+      ]
+    },
+    {
+      "ActNumber": 6,
+      "Name": "Act VI — The Unwritten Sea & The First Archivist",
+      "Region": "UnwrittenSea",
+      "DirectorClass": "AAct6UnwrittenSeaDirector",
+      "WeatherProfile": "UnwrittenChronalSurge",
+      "KeyActors": [
+        { "Class": "AUnwrittenIslandSpawner", "Role": "UnwrittenIslandsSpawner" },
+        { "Class": "AFirstArchivistBossCharacter", "Role": "FinalBoss_FirstArchivist" }
+      ]
+    }
+  ]
+}
