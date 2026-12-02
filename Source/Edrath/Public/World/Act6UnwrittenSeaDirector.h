@@ -88,7 +88,11 @@ public:
     FOnFinalEndingResolvedSignature OnFinalEndingResolved;
 
 protected:
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     void SetState(EAct6UnwrittenSeaState NewState);
+
+    UFUNCTION()
+    void HandleBossArchivistDefeated();
 
 private:
     UPROPERTY()

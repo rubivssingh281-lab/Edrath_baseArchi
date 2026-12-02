@@ -38,4 +38,7 @@ public:
     /** Persists a named checkpoint locally and dispatches an atomic snapshot if enabled. */
     UFUNCTION(BlueprintCallable, Category="Edrath|Campaign")
     bool SaveCampaignCheckpoint(const FString& SlotName = TEXT("Edrath_ActCheckpoint"));
+
+    /** DRY helper invoked by Act Directors to keep Narrative chapter, Weather & AuthGameMode synced. */
+    static void SyncCampaignActForWorld(UWorld* World, int32 ActNumber, EEdrathRegion PrimaryRegion);
 };

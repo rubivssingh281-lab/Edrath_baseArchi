@@ -3,7 +3,9 @@
 #include "Character/KaelModularRigComponent.h"
 #include "World/MemoryFruitTreeActor.h"
 #include "Narrative/EdrathNarrativeSubsystem.h"
+#include "Core/EdrathGameModeBase.h"
 #include "Core/EdrathGameplayTags.h"
+#include "Core/EdrathTelemetrySubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 
@@ -17,6 +19,7 @@ void AAct3HollowgreenDirector::InitializeAct3(AKaelCharacter* InKael, AMemoryFru
     KaelCharacter = InKael;
     ActiveMemoryTree = InMemoryTree;
 
+    AEdrathGameModeBase::SyncCampaignActForWorld(GetWorld(), 3, EEdrathRegion::Hollowgreen);
     SetState(EAct3HollowgreenState::ExploringMemoryRealms);
 
     if (GetWorld() && GetWorld()->GetGameInstance())
@@ -103,6 +106,17 @@ bool AAct3HollowgreenDirector::ConfrontIlyra(bool bAcceptTruth)
 
             Narrative->AddOrMutateEvidence(EdrathGameplayTags::Twist3, ClueDescription, true);
             Narrative->RegisterBlackClockActivation(EEdrathRegion::Hollowgreen, 15.0f);
+            Narrative->AdjustCompanionRelationship(
+                TEXT("Ilyra"),
+                bAcceptTruth ? 15.0f : -20.0f,
+                bAcceptTruth ? -10.0f : 25.0f,
+                bAcceptTruth ? TEXT("Accepted Ilyra Hollowgreen truth") : TEXT("Resisted Hollowgreen truth"));
+        }
+        if (UEdrathTelemetrySubsystem* Telemetry = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathTelemetrySubsystem>())
+        {
+            Telemetry->RecordNarrativeChoice(
+                EdrathGameplayTags::Twist3,
+                bAcceptTruth ? TEXT("AcceptTruth") : TEXT("ResistTruth"));
         }
     }
 

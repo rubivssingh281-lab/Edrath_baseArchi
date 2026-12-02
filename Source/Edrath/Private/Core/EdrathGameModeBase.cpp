@@ -4,6 +4,7 @@
 #include "Core/EdrathSaveSubsystem.h"
 #include "Core/EdrathTelemetrySubsystem.h"
 #include "Engine/GameInstance.h"
+#include "Engine/World.h"
 #include "Narrative/EdrathNarrativeSubsystem.h"
 #include "UI/EdrathHUD.h"
 #include "World/EdrathWeatherSubsystem.h"
@@ -66,4 +67,31 @@ bool AEdrathGameModeBase::SaveCampaignCheckpoint(const FString& SlotName)
         }
     }
     return false;
+}
+
+void AEdrathGameModeBase::SyncCampaignActForWorld(UWorld* World, int32 ActNumber, EEdrathRegion PrimaryRegion)
+{
+    if (!World)
+    {
+        return;
+    }
+
+    if (AEdrathGameModeBase* GM = Cast<AEdrathGameModeBase>(World->GetAuthGameMode()))
+    {
+        GM->TransitionToAct(ActNumber, PrimaryRegion);
+        return;
+    }
+
+    const int32 ClampedAct = FMath::Clamp(ActNumber, 1, 6);
+    if (UGameInstance* GI = World->GetGameInstance())
+    {
+        if (UEdrathNarrativeSubsystem* Narrative = GI->GetSubsystem<UEdrathNarrativeSubsystem>())
+        {
+            Narrative->ActiveNarrativeChapter = ClampedAct;
+        }
+        if (UEdrathWeatherSubsystem* Weather = GI->GetSubsystem<UEdrathWeatherSubsystem>())
+        {
+            Weather->SetCanonicalRegionWeather(PrimaryRegion);
+        }
+    }
 }

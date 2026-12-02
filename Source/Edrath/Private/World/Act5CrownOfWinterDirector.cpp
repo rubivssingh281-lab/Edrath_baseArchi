@@ -2,7 +2,9 @@
 #include "Character/KaelCharacter.h"
 #include "Camera/EdrathInteriorTransitionVolume.h"
 #include "Narrative/EdrathNarrativeSubsystem.h"
+#include "Core/EdrathGameModeBase.h"
 #include "Core/EdrathGameplayTags.h"
+#include "Core/EdrathTelemetrySubsystem.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
 
@@ -23,6 +25,7 @@ void AAct5CrownOfWinterDirector::InitializeAct5(AKaelCharacter* InKael, AEdrathI
     }
 
     SetState(EAct5CrownOfWinterState::AscentToCrownOfWinter);
+    AEdrathGameModeBase::SyncCampaignActForWorld(GetWorld(), 5, EEdrathRegion::CrownOfWinter);
 
     if (GetWorld() && GetWorld()->GetGameInstance())
     {
@@ -103,6 +106,15 @@ bool AAct5CrownOfWinterDirector::CommitOntologicalChoice(bool bAgreeToDestroyArc
     }
 
     bChoiceCommitted = true;
+    if (GetWorld() && GetWorld()->GetGameInstance())
+    {
+        if (UEdrathTelemetrySubsystem* Telemetry = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathTelemetrySubsystem>())
+        {
+            Telemetry->RecordNarrativeChoice(
+                EdrathGameplayTags::StoryAct5ArchiveRequest,
+                bAgreeToDestroyArchive ? TEXT("DestroyArchive") : TEXT("PreserveArchive"));
+        }
+    }
     SetState(EAct5CrownOfWinterState::Act5Completed);
     return true;
 }

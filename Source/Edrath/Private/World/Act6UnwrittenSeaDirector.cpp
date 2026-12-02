@@ -3,7 +3,9 @@
 #include "Character/FirstArchivistBossCharacter.h"
 #include "World/UnwrittenIslandSpawner.h"
 #include "Narrative/EdrathNarrativeSubsystem.h"
+#include "Core/EdrathGameModeBase.h"
 #include "Core/EdrathGameplayTags.h"
+#include "Core/EdrathTelemetrySubsystem.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
 
@@ -23,6 +25,7 @@ void AAct6UnwrittenSeaDirector::InitializeAct6(AKaelCharacter* InKael, AUnwritte
     }
 
     SetState(EAct6UnwrittenSeaState::SailingSkyOcean);
+    AEdrathGameModeBase::SyncCampaignActForWorld(GetWorld(), 6, EEdrathRegion::UnwrittenSea);
 
     if (GetWorld() && GetWorld()->GetGameInstance())
     {
@@ -62,9 +65,29 @@ bool AAct6UnwrittenSeaDirector::InitiateFirstArchivistBattle(AFirstArchivistBoss
         return false;
     }
 
+    if (BossArchivist && BossArchivist != InBoss)
+    {
+        BossArchivist->OnBossDefeated.RemoveDynamic(this, &AAct6UnwrittenSeaDirector::HandleBossArchivistDefeated);
+    }
+
     BossArchivist = InBoss;
+    BossArchivist->OnBossDefeated.AddUniqueDynamic(this, &AAct6UnwrittenSeaDirector::HandleBossArchivistDefeated);
     SetState(EAct6UnwrittenSeaState::FirstArchivistBattle);
     return true;
+}
+
+void AAct6UnwrittenSeaDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (BossArchivist)
+    {
+        BossArchivist->OnBossDefeated.RemoveDynamic(this, &AAct6UnwrittenSeaDirector::HandleBossArchivistDefeated);
+    }
+    Super::EndPlay(EndPlayReason);
+}
+
+void AAct6UnwrittenSeaDirector::HandleBossArchivistDefeated()
+{
+    RecordArchivistDefeated();
 }
 
 bool AAct6UnwrittenSeaDirector::RecordArchivistDefeated()
@@ -110,6 +133,10 @@ EEdrathEndingType AAct6UnwrittenSeaDirector::SelectFinalEnding(EEdrathEndingType
         else
         {
             ResolvedEnding = SelectedPhilosophy;
+        }
+        if (UEdrathTelemetrySubsystem* Telemetry = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathTelemetrySubsystem>())
+        {
+            Telemetry->RecordEndingSelection(ResolvedEnding);
         }
     }
     else

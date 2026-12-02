@@ -1,10 +1,14 @@
 #include "Character/FirstArchivistBossCharacter.h"
+#include "BlackClock/EdrathCombatFeedbackSubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Core/EdrathTelemetrySubsystem.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
 
 AFirstArchivistBossCharacter::AFirstArchivistBossCharacter()
 {
-    PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.bCanEverTick = false;
 
     TimeArchiveCrownMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TimeArchiveCrownMesh"));
     TimeArchiveCrownMesh->SetupAttachment(GetMesh(), TEXT("head"));
@@ -70,6 +74,17 @@ bool AFirstArchivistBossCharacter::ShatterCrystallineShield(float StaggerValue)
     ShieldStability = FMath::Max(0.0f, ShieldStability - StaggerValue);
     if (ShieldStability <= 0.0f)
     {
+        if (const UWorld* World = GetWorld())
+        {
+            if (UGameInstance* GI = World->GetGameInstance())
+            {
+                if (UEdrathCombatFeedbackSubsystem* Feedback = GI->GetSubsystem<UEdrathCombatFeedbackSubsystem>())
+                {
+                    Feedback->TriggerHitStop(EEdrathImpactSeverity::PoiseShatter, World->GetTimeSeconds());
+                    Feedback->ApplyPerActorHitStopDilation(this, 0.25f, 0.09f);
+                }
+            }
+        }
         OnShieldBroken.Broadcast();
     }
     return true;
@@ -87,6 +102,16 @@ void AFirstArchivistBossCharacter::AdvancePhase(EArchivistBossPhase NewPhase)
         else if (CurrentPhase == EArchivistBossPhase::Defeated)
         {
             CurrentHealth = 0.0f;
+            if (const UWorld* World = GetWorld())
+            {
+                if (UGameInstance* GI = World->GetGameInstance())
+                {
+                    if (UEdrathTelemetrySubsystem* Telemetry = GI->GetSubsystem<UEdrathTelemetrySubsystem>())
+                    {
+                        Telemetry->RecordBreadcrumb(TEXT("BossEncounter"), TEXT("First Archivist defeated."));
+                    }
+                }
+            }
             OnBossDefeated.Broadcast();
         }
         OnPhaseChanged.Broadcast(CurrentPhase);
