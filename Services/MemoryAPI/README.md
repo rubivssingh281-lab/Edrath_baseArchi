@@ -42,6 +42,14 @@ docker compose up --build -d
 | `POST` | `/{player_id}/batches` | Ingest a bounded batch of playtest telemetry events (`NarrativeChoice`, `MemoryMutation`, `ClockInstability`, `EndingReached`, `CrashBreadcrumb`) |
 | `GET` | `/{player_id}/summary` | Return event counts by type, ending distributions & ranked Black Clock instability hotspots |
 
+## Health & Observability Endpoints
+
+| Method | Path | Purpose |
+| :--- | :--- | :--- |
+| `GET` | `/healthz` | Process liveness probe |
+| `GET` | `/readyz` | Async DB readiness probe with active service `version` |
+| `GET` | `/metrics` | Prometheus v0.0.4 RED counters, latency gauge & `embed_text_cached` hit/miss metrics |
+
 ## Run Tests & Linter
 
 ```powershell

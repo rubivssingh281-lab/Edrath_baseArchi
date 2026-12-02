@@ -1,5 +1,6 @@
 #include "World/Act2VeylCourtDirector.h"
 #include "Character/KaelCharacter.h"
+#include "Core/EdrathGameModeBase.h"
 #include "Core/EdrathGameplayTags.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -24,6 +25,7 @@ void AAct2VeylCourtDirector::InitializeAct2(AKaelCharacter* InKael, ABeliefBuild
 {
     KaelCharacter = InKael;
     GrandCathedral = InCathedral;
+    AEdrathGameModeBase::SyncCampaignActForWorld(GetWorld(), 2, EEdrathRegion::Veyl);
     CurrentState = EAct2VeylState::QueenSerathAccusation;
     OnAct2StateChanged.Broadcast(CurrentState);
 }

@@ -2,7 +2,9 @@
 #include "Character/KaelCharacter.h"
 #include "World/NhalFactionManager.h"
 #include "Narrative/EdrathNarrativeSubsystem.h"
+#include "Core/EdrathGameModeBase.h"
 #include "Core/EdrathGameplayTags.h"
+#include "Core/EdrathTelemetrySubsystem.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
 
@@ -22,6 +24,7 @@ void AAct4NhalDirector::InitializeAct4(AKaelCharacter* InKael, ANhalFactionManag
     }
 
     SetState(EAct4NhalState::InvestigatingFactionStrife);
+    AEdrathGameModeBase::SyncCampaignActForWorld(GetWorld(), 4, EEdrathRegion::Nhal);
 
     if (GetWorld() && GetWorld()->GetGameInstance())
     {
@@ -85,6 +88,17 @@ bool AAct4NhalDirector::ResolveCompanionBetrayal(FName CompanionId, bool bReconc
                 FText::FromString(Desc),
                 true
             );
+            NarrativeSys->AdjustCompanionRelationship(
+                CompanionId,
+                bReconcileWithAlly ? 20.0f : -35.0f,
+                bReconcileWithAlly ? -20.0f : 40.0f,
+                Desc);
+        }
+        if (UEdrathTelemetrySubsystem* Telemetry = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathTelemetrySubsystem>())
+        {
+            Telemetry->RecordNarrativeChoice(
+                EdrathGameplayTags::StoryAct4CompanionBetrayalAverted,
+                bReconcileWithAlly ? TEXT("ReconcileCompanion") : TEXT("FractureTrust"));
         }
     }
 

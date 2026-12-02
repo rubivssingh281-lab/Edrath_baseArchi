@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "Core/EdrathInteractableInterface.h"
 #include "Core/EdrathTypes.h"
 #include "EdrathCompanionCharacter.generated.h"
 
@@ -16,9 +17,10 @@ enum class EIlyraResolution : uint8
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnIlyraResolutionChanged, EIlyraResolution, Resolution);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSennForesightWarning, float, WarningSeconds);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnCompanionSpokenSignature, FName, CompanionID, AActor*, Interactor, const FString&, PromptPacket);
 
 UCLASS()
-class EDRATH_API AEdrathCompanionCharacter : public ACharacter
+class EDRATH_API AEdrathCompanionCharacter : public ACharacter, public IEdrathInteractableInterface
 {
     GENERATED_BODY()
 
@@ -76,11 +78,24 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Companion|Maevra")
     bool IsPartyMember() const { return bIsPartyMember; }
 
+    /** Initiates context-aware companion conversation assembled from persistent narrative & cloud memory. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Companion|Dialogue")
+    FString ConverseWithCompanion(AActor* Interactor, const FString& PlayerGreeting = TEXT("What do you remember?"));
+
+    // IEdrathInteractableInterface
+    virtual bool CanInteract_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionPrompt_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionTargetName_Implementation() const override;
+    virtual bool ExecuteInteraction_Implementation(AActor* Interactor) override;
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|Companion|Ilyra")
     FOnIlyraResolutionChanged OnIlyraResolutionChanged;
 
     UPROPERTY(BlueprintAssignable, Category="Edrath|Companion|Senn")
     FOnSennForesightWarning OnSennForesightWarning;
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|Companion|Dialogue")
+    FOnCompanionSpokenSignature OnCompanionSpoken;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Companion")
     FName CompanionID = NAME_None;
@@ -89,6 +104,7 @@ protected:
     virtual void BeginPlay() override;
 
 private:
+    void SyncRelationshipToNarrativeAndTelemetry(const FString& EventNote);
     FCompanionRelationshipState RelationshipState;
     EIlyraResolution IlyraResolutionState = EIlyraResolution::None;
     bool bHasOverwrittenHistoricalEvidence = false;

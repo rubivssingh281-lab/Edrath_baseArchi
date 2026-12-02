@@ -10,6 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.22.0] - 2026-12-02
+
+### Added & Integrated (Phases 27–28 Full Campaign Continuity, Companion Agency & Observability)
+- **Companion Interaction & Multi-Act Continuum (`Phase 27`)**:
+  - Upgraded `AEdrathCompanionCharacter` (`Ilyra`, `Orren`, `Senn`, `Maevra`) with `IEdrathInteractableInterface`, `ConverseWithCompanion`, dynamic `UEdrathNarrativeSubsystem::AdjustCompanionRelationship` sync, cloud memory fetch hook, and `OnCompanionSpoken` notifications.
+  - Added shared `AEdrathGameModeBase::SyncCampaignActForWorld` across `Act2VeylCourtDirector` through `Act6UnwrittenSeaDirector`, wired `AFirstArchivistBossCharacter` (`bCanEverTick = false`, `PoiseShatter` hit-stop & boss defeat delegate subscription in `Act6UnwrittenSeaDirector` with `EndPlay` cleanup), and created `Content/Maps/Campaign_Acts2_6/L_Campaign_Acts2_6_Manifest.json`.
+  - Added `FEdrathCompanionInteractAndCampaignActsTest` verifying full Act 2–6 progression, companion negotiation sync, and ending telemetry emission.
+- **Service Observability (`Phase 28`)**:
+  - Added `RuntimeMetrics` (`Services/MemoryAPI/app/core/metrics.py`), Prometheus exposition `GET /metrics` (RED HTTP counters, latency average, and `embed_text_cached` hit/miss telemetry), versioned `/readyz`, and `tests/test_observability.py`.
+
 ## [0.21.0] - 2026-11-30
 
 ### Optimized (Full-Stack Performance, Security & GPU Efficiency Pass)
