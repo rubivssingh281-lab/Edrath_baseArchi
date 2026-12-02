@@ -8,14 +8,16 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import engine, get_db, init_db
+from app.core.metrics import runtime_metrics
 from app.schemas.memory import ProblemDetail
+from app.services.hybrid_rag import embed_text_cached
 
 
 @asynccontextmanager
@@ -39,10 +41,11 @@ async def security_and_timing_headers(
     request: Request,
     call_next: Callable[[Request], Awaitable[Response]],
 ) -> Response:
-    """Attaches latency telemetry and anti-sniffing/no-store security headers."""
+    """Attaches latency telemetry, updates RED counters, and enforces security headers."""
     started = time.perf_counter()
     response = await call_next(request)
     elapsed_ms = (time.perf_counter() - started) * 1000.0
+    runtime_metrics.record(response.status_code, elapsed_ms)
     response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
     response.headers["X-Content-Type-Options"] = "nosniff"
     if request.url.path.startswith("/api/"):
@@ -111,7 +114,40 @@ async def liveness_probe() -> dict[str, str]:
 async def readiness_probe(db: Annotated[AsyncSession, Depends(get_db)]) -> dict[str, str]:
     """Verifies injected async database session connectivity before accepting traffic."""
     await db.execute(text("SELECT 1"))
-    return {"status": "ready"}
+    return {"status": "ready", "version": settings.app_version}
+
+
+@app.get("/metrics", tags=["Observability"], response_class=PlainTextResponse)
+async def prometheus_metrics() -> PlainTextResponse:
+    """Exports Prometheus-compatible RED service counters and LRU embedding cache stats."""
+    cache_info = embed_text_cached.cache_info()
+    lines = [
+        "# HELP edrath_memory_http_requests_total Total HTTP requests handled.",
+        "# TYPE edrath_memory_http_requests_total counter",
+        f"edrath_memory_http_requests_total {runtime_metrics.total_requests}",
+        "# HELP edrath_memory_http_errors_4xx_total Total client 4xx errors observed.",
+        "# TYPE edrath_memory_http_errors_4xx_total counter",
+        f"edrath_memory_http_errors_4xx_total {runtime_metrics.errors_4xx}",
+        "# HELP edrath_memory_http_errors_5xx_total Total server 5xx errors observed.",
+        "# TYPE edrath_memory_http_errors_5xx_total counter",
+        f"edrath_memory_http_errors_5xx_total {runtime_metrics.errors_5xx}",
+        "# HELP edrath_memory_http_latency_avg_ms Mean HTTP request latency in milliseconds.",
+        "# TYPE edrath_memory_http_latency_avg_ms gauge",
+        f"edrath_memory_http_latency_avg_ms {runtime_metrics.avg_latency_ms}",
+        "# HELP edrath_memory_embedding_cache_hits LRU vector embedding cache hits.",
+        "# TYPE edrath_memory_embedding_cache_hits counter",
+        f"edrath_memory_embedding_cache_hits {cache_info.hits}",
+        "# HELP edrath_memory_embedding_cache_misses LRU vector embedding cache misses.",
+        "# TYPE edrath_memory_embedding_cache_misses counter",
+        f"edrath_memory_embedding_cache_misses {cache_info.misses}",
+        "# HELP edrath_memory_embedding_cache_size Current entries in LRU embedding cache.",
+        "# TYPE edrath_memory_embedding_cache_size gauge",
+        f"edrath_memory_embedding_cache_size {cache_info.currsize}",
+    ]
+    return PlainTextResponse(
+        content="\n".join(lines) + "\n",
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
 
 
 app.include_router(api_router, prefix="/api/v1")
