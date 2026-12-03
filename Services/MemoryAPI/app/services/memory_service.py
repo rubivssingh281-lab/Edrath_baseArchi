@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import settings
 from app.repositories.memory_repo import MemoryRepository
 from app.schemas.memory import (
+    CampaignExportResponse,
     CharacterContextResponse,
     CharacterMemoryStateResponse,
     DialogueTurnCreateRequest,
@@ -16,6 +17,7 @@ from app.schemas.memory import (
     MemoryResetResponse,
     PlayerDetailResponse,
     PlayerDetailUpsertRequest,
+    PlayerWipeResponse,
     SaveSnapshotSyncRequest,
     SaveSnapshotSyncResponse,
     TemporalGraphEdgeResponse,
@@ -341,6 +343,41 @@ class MemoryService:
             player_id=player_id,
             character_id=character_id,
             deleted_turns=deleted,
+        )
+
+    async def export_campaign_state(
+        self,
+        player_id: str,
+        include_historical: bool = True,
+        max_turns: int = 500,
+    ) -> CampaignExportResponse:
+        states = await self._repo.list_character_states(player_id)
+        turns = await self._repo.list_all_player_turns(player_id, limit=max_turns)
+        facts = await self._repo.list_world_facts(player_id)
+        details = await self._repo.list_player_details(player_id)
+        edges = await self._repo.list_temporal_edges(
+            player_id=player_id,
+            include_historical=include_historical,
+            limit=500,
+        )
+        telemetry_count = await self._repo.count_player_telemetry_events(player_id)
+
+        return CampaignExportResponse(
+            player_id=player_id,
+            exported_at=datetime.now(UTC),
+            character_states=[CharacterMemoryStateResponse.model_validate(s) for s in states],
+            dialogue_turns=[DialogueTurnResponse.model_validate(t) for t in turns],
+            world_facts=[WorldFactResponse.model_validate(f) for f in facts],
+            player_details=[PlayerDetailResponse.model_validate(d) for d in details],
+            temporal_graph_edges=[TemporalGraphEdgeResponse.model_validate(e) for e in edges],
+            telemetry_events_count=telemetry_count,
+        )
+
+    async def wipe_player_slot(self, player_id: str) -> PlayerWipeResponse:
+        counts = await self._repo.wipe_player_slot(player_id)
+        return PlayerWipeResponse(
+            player_id=player_id,
+            **counts,
         )
 
 

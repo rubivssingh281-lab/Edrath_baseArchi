@@ -55,3 +55,42 @@ bool AWeddingAltarActor::ExecuteWeddingChoice(bool bMergeTimelines)
     OnWeddingTimelineResolved.Broadcast(bMergeTimelines);
     return true;
 }
+
+bool AWeddingAltarActor::CanInteract_Implementation(AActor* Interactor) const
+{
+    return Interactor != nullptr && !bIsResolved;
+}
+
+FText AWeddingAltarActor::GetInteractionPrompt_Implementation(AActor* Interactor) const
+{
+    if (bIsResolved)
+    {
+        return NSLOCTEXT("Edrath", "WeddingAltarResolved", "Wedding Timeline Resolved");
+    }
+    if (!bAltarInspected)
+    {
+        return NSLOCTEXT("Edrath", "WeddingAltarInspect", "[E] Examine Timeline Wedding Altar");
+    }
+    return bDefaultMergeTimelines
+        ? NSLOCTEXT("Edrath", "WeddingAltarMerge", "[E] Merge Wedding Timelines")
+        : NSLOCTEXT("Edrath", "WeddingAltarSever", "[E] Sever Wedding Memory Echo");
+}
+
+FText AWeddingAltarActor::GetInteractionTargetName_Implementation() const
+{
+    return NSLOCTEXT("Edrath", "WeddingAltarName", "Timeline Wedding Altar");
+}
+
+bool AWeddingAltarActor::ExecuteInteraction_Implementation(AActor* Interactor)
+{
+    if (!CanInteract_Implementation(Interactor))
+    {
+        return false;
+    }
+    if (!bAltarInspected)
+    {
+        bAltarInspected = true;
+        return true;
+    }
+    return ExecuteWeddingChoice(bDefaultMergeTimelines);
+}

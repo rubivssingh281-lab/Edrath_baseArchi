@@ -1,4 +1,5 @@
 #include "Core/EdrathPlayerController.h"
+#include "Core/EdrathSaveSubsystem.h"
 #include "Camera/EdrathDualCameraComponent.h"
 #include "Character/KaelCharacter.h"
 #include "Character/KaelInteractionScannerComponent.h"
@@ -6,6 +7,7 @@
 #include "UI/EdrathTouchControlsWidget.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 
 AEdrathPlayerController::AEdrathPlayerController()
@@ -98,6 +100,18 @@ void AEdrathPlayerController::SetupInputComponent()
         {
             EnhancedInputComponent->BindAction(ToggleContradictionAction, ETriggerEvent::Started, this, &AEdrathPlayerController::ToggleContradictionBoard);
         }
+        if (QuickSaveAction)
+        {
+            EnhancedInputComponent->BindAction(QuickSaveAction, ETriggerEvent::Started, this, &AEdrathPlayerController::HandleQuickSaveInputWrapper);
+        }
+        if (QuickLoadAction)
+        {
+            EnhancedInputComponent->BindAction(QuickLoadAction, ETriggerEvent::Started, this, &AEdrathPlayerController::HandleQuickLoadInputWrapper);
+        }
+        if (DismissOverlayAction)
+        {
+            EnhancedInputComponent->BindAction(DismissOverlayAction, ETriggerEvent::Started, this, &AEdrathPlayerController::HandleDismissOverlayInputWrapper);
+        }
     }
 }
 
@@ -124,6 +138,21 @@ void AEdrathPlayerController::HandleInputZoom(const FInputActionValue& Value)
 void AEdrathPlayerController::HandleInteractInputWrapper()
 {
     HandleInteract();
+}
+
+void AEdrathPlayerController::HandleQuickSaveInputWrapper()
+{
+    QuickSaveAndSyncCloud();
+}
+
+void AEdrathPlayerController::HandleQuickLoadInputWrapper()
+{
+    QuickLoadLatestCheckpoint();
+}
+
+void AEdrathPlayerController::HandleDismissOverlayInputWrapper()
+{
+    DismissActiveOverlays();
 }
 
 void AEdrathPlayerController::ProcessMoveInput(const FVector2D& MovementVector)
@@ -260,6 +289,61 @@ void AEdrathPlayerController::ToggleContradictionBoard()
     {
         EdrathHUD->ToggleContradictionBoard();
     }
+}
+
+bool AEdrathPlayerController::DismissActiveOverlays()
+{
+    if (AEdrathHUD* EdrathHUD = Cast<AEdrathHUD>(GetHUD()))
+    {
+        return EdrathHUD->DismissAllOverlays() > 0;
+    }
+    return false;
+}
+
+bool AEdrathPlayerController::QuickSaveAndSyncCloud(const FString& SlotName)
+{
+    UGameInstance* GI = GetGameInstance();
+    if (!GI)
+    {
+        return false;
+    }
+
+    UEdrathSaveSubsystem* SaveSys = GI->GetSubsystem<UEdrathSaveSubsystem>();
+    if (!SaveSys)
+    {
+        return false;
+    }
+
+    const FString ResolvedSlot = SlotName.IsEmpty() ? DefaultQuickSaveSlotName : SlotName;
+    const bool bSaved = SaveSys->SaveGameToSlot(ResolvedSlot, 0);
+    if (bSaved && !SaveSys->bAutoSyncSavesToMemoryCloud)
+    {
+        SaveSys->SyncSaveSnapshotToMemoryCloud();
+    }
+    return bSaved;
+}
+
+bool AEdrathPlayerController::QuickLoadLatestCheckpoint(const FString& SlotName)
+{
+    UGameInstance* GI = GetGameInstance();
+    if (!GI)
+    {
+        return false;
+    }
+
+    UEdrathSaveSubsystem* SaveSys = GI->GetSubsystem<UEdrathSaveSubsystem>();
+    if (!SaveSys)
+    {
+        return false;
+    }
+
+    const FString ResolvedSlot = SlotName.IsEmpty() ? DefaultQuickSaveSlotName : SlotName;
+    const bool bLoaded = SaveSys->LoadGameFromSlot(ResolvedSlot, 0);
+    if (bLoaded)
+    {
+        DismissActiveOverlays();
+    }
+    return bLoaded;
 }
 
 void AEdrathPlayerController::BindTouchControlsWidget(UEdrathTouchControlsWidget* TouchWidget)

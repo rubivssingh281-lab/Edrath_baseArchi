@@ -50,3 +50,39 @@ bool AVillageVotingShrineActor::CastFinalVote(bool bResurrectDeceased, bool bExp
     OnVoteResolved.Broadcast(bResurrectDeceased, bExposeMayorCorruption);
     return true;
 }
+
+bool AVillageVotingShrineActor::CanInteract_Implementation(AActor* Interactor) const
+{
+    return Interactor != nullptr && !bVoteResolved;
+}
+
+FText AVillageVotingShrineActor::GetInteractionPrompt_Implementation(AActor* Interactor) const
+{
+    if (bVoteResolved)
+    {
+        return NSLOCTEXT("Edrath", "VotingShrineResolved", "Village Vote Resolved");
+    }
+    if (!bLedgerInspected)
+    {
+        return NSLOCTEXT("Edrath", "VotingShrineInspect", "[E] Inspect Voting Ledger");
+    }
+    return NSLOCTEXT("Edrath", "VotingShrineVote", "[E] Cast Final Ballot");
+}
+
+FText AVillageVotingShrineActor::GetInteractionTargetName_Implementation() const
+{
+    return NSLOCTEXT("Edrath", "VotingShrineName", "Village Voting Shrine");
+}
+
+bool AVillageVotingShrineActor::ExecuteInteraction_Implementation(AActor* Interactor)
+{
+    if (!CanInteract_Implementation(Interactor))
+    {
+        return false;
+    }
+    if (!bLedgerInspected)
+    {
+        return InspectVotingLedger();
+    }
+    return CastFinalVote(bDefaultResurrectDeceased, bDefaultExposeMayorCorruption);
+}

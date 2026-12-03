@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
+#include "Core/EdrathInteractableInterface.h"
 #include "PriestCorpseActor.generated.h"
 
 class USphereComponent;
@@ -20,7 +21,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPriestTwistRevealedSignature, cla
  * 7-day loop by exposing that the priest's living voice was a preserved memory echo.
  */
 UCLASS()
-class EDRATH_API APriestCorpseActor : public AActor
+class EDRATH_API APriestCorpseActor : public AActor, public IEdrathInteractableInterface
 {
     GENERATED_BODY()
 
@@ -73,6 +74,11 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Edrath|Crypt")
     void BindToDirector(AAct1PreAlphaSliceDirector* InDirector);
+
+    virtual bool CanInteract_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionPrompt_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionTargetName_Implementation() const override;
+    virtual bool ExecuteInteraction_Implementation(AActor* Interactor) override;
 
 private:
     UPROPERTY()

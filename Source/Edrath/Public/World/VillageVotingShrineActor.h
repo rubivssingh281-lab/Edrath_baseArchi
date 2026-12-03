@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
+#include "Core/EdrathInteractableInterface.h"
 #include "VillageVotingShrineActor.generated.h"
 
 class UStaticMeshComponent;
@@ -17,7 +18,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnVillageVoteResolvedSignature, bo
  * Kael investigates the ballot urn to uncover the mayor's rigged vote against his accuser.
  */
 UCLASS()
-class EDRATH_API AVillageVotingShrineActor : public AActor
+class EDRATH_API AVillageVotingShrineActor : public AActor, public IEdrathInteractableInterface
 {
     GENERATED_BODY()
 
@@ -55,6 +56,17 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Edrath|Quests")
     bool IsVoteResolved() const { return bVoteResolved; }
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Quests")
+    bool bDefaultResurrectDeceased = false;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Quests")
+    bool bDefaultExposeMayorCorruption = true;
+
+    virtual bool CanInteract_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionPrompt_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionTargetName_Implementation() const override;
+    virtual bool ExecuteInteraction_Implementation(AActor* Interactor) override;
 
     UPROPERTY(BlueprintAssignable, Category="Edrath|Quests")
     FOnVillageVoteResolvedSignature OnVoteResolved;

@@ -463,3 +463,176 @@ async def test_atomic_save_snapshot_sync_and_session_token_endpoint(
     assert ctx_resp.headers["x-content-type-options"] == "nosniff"
     assert ctx_resp.headers["cache-control"] == "no-store"
     assert float(ctx_resp.headers["x-process-time-ms"]) >= 0.0
+
+
+async def test_campaign_export_and_atomic_slot_wipe(api_client: AsyncClient) -> None:
+    hero_token = mint_player_scope_token("export_hero")
+    other_token = mint_player_scope_token("other_hero")
+    hero_headers = {"X-Player-Token": hero_token}
+    other_headers = {"X-Player-Token": other_token}
+
+    # Seed neighbor save slot to prove slot wipe stays strictly tenant-isolated
+    seed_other = await api_client.post(
+        "/api/v1/memory/other_hero/turns",
+        json={
+            "character_id": "Ilyra",
+            "speaker": "Kael",
+            "utterance": "Do not erase my timeline!",
+            "chapter": 1,
+        },
+        headers=other_headers,
+    )
+    assert seed_other.status_code == 201
+
+    # Seed turns, companion state, world fact, player detail, historical+active edges & telemetry
+    t_resp = await api_client.post(
+        "/api/v1/memory/export_hero/turns",
+        json={
+            "character_id": "Maevra",
+            "speaker": "Kael",
+            "utterance": "I still carry your locket from Veyl.",
+            "loyalty_delta": 14.0,
+            "chapter": 1,
+        },
+        headers=hero_headers,
+    )
+    assert t_resp.status_code == 201
+
+    sync_resp = await api_client.post(
+        "/api/v1/memory/export_hero/sync-snapshot",
+        json={
+            "chapter": 3,
+            "settlement_day": 5,
+            "companions": [
+                {
+                    "character_id": "Maevra",
+                    "loyalty": 76.0,
+                    "suspicion": 10.0,
+                    "emotional_stance": "Devoted",
+                }
+            ],
+            "world_facts": [
+                {
+                    "fact_tag": "Quest.Wedding.Outcome",
+                    "statement": "Kael severed the illusory wedding timeline cleanly.",
+                    "mutation_version": 2,
+                    "region": "Veyl",
+                }
+            ],
+            "graph_edges": [
+                {
+                    "subject": "KingMonument",
+                    "predicate": "CONFESSION_STATUS",
+                    "object_value": "Sealed",
+                    "fact_summary": "The royal plaque stayed sealed in Chapter 1.",
+                    "chapter": 1,
+                    "timeline_state": "PresentTimeline",
+                },
+                {
+                    "subject": "KingMonument",
+                    "predicate": "CONFESSION_STATUS",
+                    "object_value": "Exposed",
+                    "fact_summary": "Kael exposed the erased royal accomplice in Chapter 3.",
+                    "chapter": 3,
+                    "timeline_state": "PresentTimeline",
+                },
+            ],
+        },
+        headers=hero_headers,
+    )
+    assert sync_resp.status_code == 200
+    assert sync_resp.json()["superseded_edges"] == 1
+
+    telem_resp = await api_client.post(
+        "/api/v1/telemetry/export_hero/batches",
+        json={
+            "session_id": "sess_export_01",
+            "chapter": 3,
+            "events": [
+                {
+                    "event_type": "NarrativeChoice",
+                    "event_name": "KingMonument_Exposed",
+                    "payload": {"bExposed": True},
+                    "timestamp_seconds": 42.5,
+                }
+            ],
+        },
+        headers=hero_headers,
+    )
+    assert telem_resp.status_code == 201
+
+    # Export full campaign (historical edges included by default)
+    export_full = await api_client.get(
+        "/api/v1/memory/export_hero/export",
+        headers=hero_headers,
+    )
+    assert export_full.status_code == 200
+    exported = export_full.json()
+    assert exported["player_id"] == "export_hero"
+    assert len(exported["character_states"]) == 1
+    assert exported["character_states"][0]["character_id"] == "Maevra"
+    assert len(exported["dialogue_turns"]) >= 1
+    assert len(exported["world_facts"]) == 1
+    assert any(d["detail_key"] == "campaign_checkpoint" for d in exported["player_details"])
+    assert len(exported["temporal_graph_edges"]) >= 2
+    assert exported["telemetry_events_count"] == 1
+
+    # Active-only export filters out superseded Chapter 1 edge
+    export_active = await api_client.get(
+        "/api/v1/memory/export_hero/export",
+        params={"include_historical": False},
+        headers=hero_headers,
+    )
+    assert export_active.status_code == 200
+    assert all(
+        e["valid_to_chapter"] is None for e in export_active.json()["temporal_graph_edges"]
+    )
+
+    # BOLA check: export_hero token must not export or wipe other_hero
+    bola_export = await api_client.get(
+        "/api/v1/memory/other_hero/export",
+        headers=hero_headers,
+    )
+    assert bola_export.status_code == 403
+    bola_wipe = await api_client.delete(
+        "/api/v1/memory/other_hero",
+        headers=hero_headers,
+    )
+    assert bola_wipe.status_code == 403
+
+    # Atomic save-slot wipe clears all 6 tables for export_hero
+    wipe_resp = await api_client.delete(
+        "/api/v1/memory/export_hero",
+        headers=hero_headers,
+    )
+    assert wipe_resp.status_code == 200
+    wipe_counts = wipe_resp.json()
+    assert wipe_counts["player_id"] == "export_hero"
+    assert wipe_counts["deleted_character_states"] == 1
+    assert wipe_counts["deleted_dialogue_turns"] >= 1
+    assert wipe_counts["deleted_world_facts"] == 1
+    assert wipe_counts["deleted_player_details"] >= 1
+    assert wipe_counts["deleted_temporal_edges"] >= 2
+    assert wipe_counts["deleted_telemetry_events"] == 1
+
+    # Re-export confirms empty save slot
+    after_wipe = await api_client.get(
+        "/api/v1/memory/export_hero/export",
+        headers=hero_headers,
+    )
+    assert after_wipe.status_code == 200
+    empty_export = after_wipe.json()
+    assert empty_export["character_states"] == []
+    assert empty_export["dialogue_turns"] == []
+    assert empty_export["world_facts"] == []
+    assert empty_export["player_details"] == []
+    assert empty_export["temporal_graph_edges"] == []
+    assert empty_export["telemetry_events_count"] == 0
+
+    # Neighbor save slot remains completely intact
+    other_export = await api_client.get(
+        "/api/v1/memory/other_hero/export",
+        headers=other_headers,
+    )
+    assert other_export.status_code == 200
+    assert len(other_export.json()["dialogue_turns"]) == 1

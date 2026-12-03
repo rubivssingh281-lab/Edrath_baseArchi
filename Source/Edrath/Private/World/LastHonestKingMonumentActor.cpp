@@ -51,3 +51,41 @@ bool ALastHonestKingMonumentActor::ResolveRoyalConfession(bool bExposeTrueCrimin
     OnMonumentResolved.Broadcast(bExposeTrueCriminal);
     return true;
 }
+
+bool ALastHonestKingMonumentActor::CanInteract_Implementation(AActor* Interactor) const
+{
+    return Interactor != nullptr && !bIsResolved;
+}
+
+FText ALastHonestKingMonumentActor::GetInteractionPrompt_Implementation(AActor* Interactor) const
+{
+    if (bIsResolved)
+    {
+        return NSLOCTEXT("Edrath", "KingMonumentResolved", "Royal Confession Resolved");
+    }
+    if (!bPlaqueInspected)
+    {
+        return NSLOCTEXT("Edrath", "KingMonumentInspect", "[E] Inspect Royal Confession Plaque");
+    }
+    return bDefaultExposeTrueCriminal
+        ? NSLOCTEXT("Edrath", "KingMonumentExpose", "[E] Expose True Criminal")
+        : NSLOCTEXT("Edrath", "KingMonumentPreserve", "[E] Preserve Royal Peace");
+}
+
+FText ALastHonestKingMonumentActor::GetInteractionTargetName_Implementation() const
+{
+    return NSLOCTEXT("Edrath", "KingMonumentName", "Monument of the Last Honest King");
+}
+
+bool ALastHonestKingMonumentActor::ExecuteInteraction_Implementation(AActor* Interactor)
+{
+    if (!CanInteract_Implementation(Interactor))
+    {
+        return false;
+    }
+    if (!bPlaqueInspected)
+    {
+        return InspectConfessionPlaque();
+    }
+    return ResolveRoyalConfession(bDefaultExposeTrueCriminal);
+}

@@ -6,7 +6,9 @@
 #include "UI/EchoCombatBufferWidget.h"
 #include "UI/ForensicContradictionWidget.h"
 #include "UI/EdrathTouchControlsWidget.h"
+#include "Narrative/EdrathMemoryBridgeSubsystem.h"
 #include "Blueprint/UserWidget.h"
+#include "Engine/GameInstance.h"
 #include "GameFramework/PlayerController.h"
 
 AEdrathHUD::AEdrathHUD()
@@ -120,15 +122,7 @@ void AEdrathHUD::OpenForensicLedger()
     ForensicLedgerWidget->RefreshEvidenceList();
     ForensicLedgerWidget->SetVisibility(ESlateVisibility::Visible);
     bIsLedgerOpen = true;
-
-    if (APlayerController* PC = GetOwningPlayerController())
-    {
-        FInputModeGameAndUI InputMode;
-        InputMode.SetWidgetToFocus(ForensicLedgerWidget->TakeWidget());
-        InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-        PC->SetInputMode(InputMode);
-        PC->bShowMouseCursor = true;
-    }
+    SyncModalInputMode(ForensicLedgerWidget);
 }
 
 void AEdrathHUD::CloseForensicLedger()
@@ -140,16 +134,7 @@ void AEdrathHUD::CloseForensicLedger()
 
     ForensicLedgerWidget->SetVisibility(ESlateVisibility::Collapsed);
     bIsLedgerOpen = false;
-
-    if (APlayerController* PC = GetOwningPlayerController())
-    {
-        if (!bIsContradictionBoardOpen)
-        {
-            FInputModeGameOnly InputMode;
-            PC->SetInputMode(InputMode);
-            PC->bShowMouseCursor = false;
-        }
-    }
+    SyncModalInputMode();
 }
 
 void AEdrathHUD::ToggleContradictionBoard()
@@ -173,15 +158,7 @@ void AEdrathHUD::OpenContradictionBoard()
 
     ContradictionWidget->SetVisibility(ESlateVisibility::Visible);
     bIsContradictionBoardOpen = true;
-
-    if (APlayerController* PC = GetOwningPlayerController())
-    {
-        FInputModeGameAndUI InputMode;
-        InputMode.SetWidgetToFocus(ContradictionWidget->TakeWidget());
-        InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-        PC->SetInputMode(InputMode);
-        PC->bShowMouseCursor = true;
-    }
+    SyncModalInputMode(ContradictionWidget);
 }
 
 void AEdrathHUD::CloseContradictionBoard()
@@ -193,16 +170,7 @@ void AEdrathHUD::CloseContradictionBoard()
 
     ContradictionWidget->SetVisibility(ESlateVisibility::Collapsed);
     bIsContradictionBoardOpen = false;
-
-    if (APlayerController* PC = GetOwningPlayerController())
-    {
-        if (!bIsLedgerOpen)
-        {
-            FInputModeGameOnly InputMode;
-            PC->SetInputMode(InputMode);
-            PC->bShowMouseCursor = false;
-        }
-    }
+    SyncModalInputMode();
 }
 
 void AEdrathHUD::OpenMemoryDialogue(
@@ -216,14 +184,61 @@ void AEdrathHUD::OpenMemoryDialogue(
     }
 
     MemoryDialogueWidget->DisplayDialogue(SpeakerName, DialogueText, Choices);
+    SyncModalInputMode(MemoryDialogueWidget);
+}
 
-    if (APlayerController* PC = GetOwningPlayerController())
+bool AEdrathHUD::OpenCompanionDialogueFromCloud(
+    FName CharacterId,
+    const FText& OpeningPrompt,
+    const TArray<FText>& Choices,
+    int32 Chapter,
+    const FString& TimelineState,
+    bool bSyncChoicesToMemoryApi)
+{
+    if (!MemoryDialogueWidget && MemoryDialogueWidgetClass)
     {
-        FInputModeGameAndUI InputMode;
-        InputMode.SetWidgetToFocus(MemoryDialogueWidget->TakeWidget());
-        PC->SetInputMode(InputMode);
-        PC->bShowMouseCursor = true;
+        if (APlayerController* PC = GetOwningPlayerController())
+        {
+            MemoryDialogueWidget = CreateWidget<UMemoryDialogueWidget>(PC, MemoryDialogueWidgetClass);
+            if (MemoryDialogueWidget)
+            {
+                MemoryDialogueWidget->AddToViewport(30);
+            }
+        }
     }
+
+    if (!MemoryDialogueWidget)
+    {
+        return false;
+    }
+
+    MemoryDialogueWidget->SetDialogueSessionContext(CharacterId, Chapter, TimelineState, bSyncChoicesToMemoryApi);
+
+    FEdrathRestoredMemoryContext RestoredContext;
+    bool bHasCachedMemory = false;
+    if (UGameInstance* GI = GetGameInstance())
+    {
+        if (UEdrathMemoryBridgeSubsystem* MemoryBridge = GI->GetSubsystem<UEdrathMemoryBridgeSubsystem>())
+        {
+            bHasCachedMemory = MemoryBridge->GetCachedCharacterContext(CharacterId, RestoredContext);
+            if (!bHasCachedMemory)
+            {
+                MemoryBridge->FetchCharacterMemoryContextAsync(CharacterId);
+            }
+        }
+    }
+
+    if (bHasCachedMemory)
+    {
+        MemoryDialogueWidget->PopulateFromRestoredMemory(RestoredContext, OpeningPrompt, Choices);
+    }
+    else
+    {
+        MemoryDialogueWidget->DisplayDialogue(FText::FromName(CharacterId), OpeningPrompt, Choices);
+    }
+
+    SyncModalInputMode(MemoryDialogueWidget);
+    return true;
 }
 
 void AEdrathHUD::CloseMemoryDialogue()
@@ -234,15 +249,82 @@ void AEdrathHUD::CloseMemoryDialogue()
     }
 
     MemoryDialogueWidget->Dismiss();
+    SyncModalInputMode();
+}
 
-    if (APlayerController* PC = GetOwningPlayerController())
+int32 AEdrathHUD::DismissAllOverlays()
+{
+    int32 DismissedCount = 0;
+    if (bIsLedgerOpen)
     {
-        if (!bIsLedgerOpen && !bIsContradictionBoardOpen)
+        CloseForensicLedger();
+        ++DismissedCount;
+    }
+    if (bIsContradictionBoardOpen)
+    {
+        CloseContradictionBoard();
+        ++DismissedCount;
+    }
+    if (IsMemoryDialogueOpen())
+    {
+        CloseMemoryDialogue();
+        ++DismissedCount;
+    }
+    return DismissedCount;
+}
+
+bool AEdrathHUD::IsMemoryDialogueOpen() const
+{
+    return MemoryDialogueWidget != nullptr && MemoryDialogueWidget->IsDialogueActive();
+}
+
+bool AEdrathHUD::IsAnyModalOverlayOpen() const
+{
+    return bIsLedgerOpen || bIsContradictionBoardOpen || IsMemoryDialogueOpen();
+}
+
+void AEdrathHUD::SyncModalInputMode(UUserWidget* PreferredFocusWidget) const
+{
+    APlayerController* PC = GetOwningPlayerController();
+    if (!PC)
+    {
+        return;
+    }
+
+    UUserWidget* FocusTarget = PreferredFocusWidget;
+    if (!FocusTarget || !IsAnyModalOverlayOpen())
+    {
+        if (IsMemoryDialogueOpen())
         {
-            FInputModeGameOnly InputMode;
-            PC->SetInputMode(InputMode);
-            PC->bShowMouseCursor = false;
+            FocusTarget = MemoryDialogueWidget;
         }
+        else if (bIsContradictionBoardOpen)
+        {
+            FocusTarget = ContradictionWidget;
+        }
+        else if (bIsLedgerOpen)
+        {
+            FocusTarget = ForensicLedgerWidget;
+        }
+        else
+        {
+            FocusTarget = nullptr;
+        }
+    }
+
+    if (FocusTarget)
+    {
+        FInputModeGameAndUI InputMode;
+        InputMode.SetWidgetToFocus(FocusTarget->TakeWidget());
+        InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        PC->SetInputMode(InputMode);
+        PC->bShowMouseCursor = true;
+    }
+    else
+    {
+        FInputModeGameOnly InputMode;
+        PC->SetInputMode(InputMode);
+        PC->bShowMouseCursor = false;
     }
 }
 

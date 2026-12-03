@@ -106,3 +106,31 @@ UEdrathNarrativeSubsystem* ADyingSoldierActor::GetNarrativeSubsystem() const
     }
     return nullptr;
 }
+
+bool ADyingSoldierActor::CanInteract_Implementation(AActor* Interactor) const
+{
+    return Interactor != nullptr && !bHasTriggeredDialogue;
+}
+
+FText ADyingSoldierActor::GetInteractionPrompt_Implementation(AActor* Interactor) const
+{
+    if (bHasTriggeredDialogue)
+    {
+        return NSLOCTEXT("Edrath", "DyingSoldierSilent", "He has drawn his final breath");
+    }
+    return NSLOCTEXT("Edrath", "DyingSoldierPrompt", "[E] Hear Final Plea");
+}
+
+FText ADyingSoldierActor::GetInteractionTargetName_Implementation() const
+{
+    return NSLOCTEXT("Edrath", "DyingSoldierName", "Mortally Wounded Soldier");
+}
+
+bool ADyingSoldierActor::ExecuteInteraction_Implementation(AActor* Interactor)
+{
+    if (!CanInteract_Implementation(Interactor))
+    {
+        return false;
+    }
+    return TriggerDialogue(Interactor);
+}

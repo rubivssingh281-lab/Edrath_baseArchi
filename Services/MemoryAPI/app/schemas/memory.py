@@ -245,3 +245,32 @@ class MemoryResetResponse(BaseModel):
     player_id: str
     character_id: str
     deleted_turns: int
+
+
+class CampaignExportResponse(BaseModel):
+    """Complete portable save-slot export across states, turns, facts, graph & telemetry."""
+
+    model_config = ConfigDict(strict=True)
+
+    player_id: str
+    exported_at: datetime
+    character_states: list[CharacterMemoryStateResponse] = Field(default_factory=list)
+    dialogue_turns: list[DialogueTurnResponse] = Field(default_factory=list)
+    world_facts: list[WorldFactResponse] = Field(default_factory=list)
+    player_details: list[PlayerDetailResponse] = Field(default_factory=list)
+    temporal_graph_edges: list[TemporalGraphEdgeResponse] = Field(default_factory=list)
+    telemetry_events_count: int = 0
+
+
+class PlayerWipeResponse(BaseModel):
+    """Atomic confirmation counts after wiping an entire save slot's cloud memory & telemetry."""
+
+    model_config = ConfigDict(strict=True)
+
+    player_id: str
+    deleted_character_states: int
+    deleted_dialogue_turns: int
+    deleted_world_facts: int
+    deleted_player_details: int
+    deleted_temporal_edges: int
+    deleted_telemetry_events: int

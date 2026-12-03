@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
+#include "Core/EdrathInteractableInterface.h"
 #include "WeddingAltarActor.generated.h"
 
 class UStaticMeshComponent;
@@ -17,7 +18,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnWeddingTimelineResolved, bool, bT
  * Resolves the choice: merging timelines (erasing their current families) vs severing the memory echo.
  */
 UCLASS()
-class EDRATH_API AWeddingAltarActor : public AActor
+class EDRATH_API AWeddingAltarActor : public AActor, public IEdrathInteractableInterface
 {
     GENERATED_BODY()
 
@@ -52,10 +53,22 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Quests")
     bool WereTimelinesMerged() const { return bMergedTimelines; }
 
+    UFUNCTION(BlueprintPure, Category="Edrath|Quests")
+    bool IsAltarInspected() const { return bAltarInspected; }
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Quests")
+    bool bDefaultMergeTimelines = false;
+
+    virtual bool CanInteract_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionPrompt_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionTargetName_Implementation() const override;
+    virtual bool ExecuteInteraction_Implementation(AActor* Interactor) override;
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|Quests")
     FOnWeddingTimelineResolved OnWeddingTimelineResolved;
 
 private:
+    bool bAltarInspected = false;
     bool bIsResolved = false;
     bool bMergedTimelines = false;
 };

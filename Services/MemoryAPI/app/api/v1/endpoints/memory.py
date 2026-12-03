@@ -14,6 +14,7 @@ from app.core.security import (
 )
 from app.repositories.memory_repo import MemoryRepository
 from app.schemas.memory import (
+    CampaignExportResponse,
     CharacterContextResponse,
     DialogueTurnCreateRequest,
     DialogueTurnResponse,
@@ -22,6 +23,7 @@ from app.schemas.memory import (
     PlayerDetailResponse,
     PlayerDetailUpsertRequest,
     PlayerScopeTokenResponse,
+    PlayerWipeResponse,
     SaveSnapshotSyncRequest,
     SaveSnapshotSyncResponse,
     TemporalGraphEdgeUpsertRequest,
@@ -202,3 +204,35 @@ async def reset_character_memory(
     """Clears episodic turns and relationship state for a character (e.g., timeline reset)."""
     safe_char = validate_safe_identifier(character_id, "character_id")
     return await service.reset_character_history(player_id, safe_char)
+
+
+@router.get(
+    "/{player_id}/export",
+    response_model=CampaignExportResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def export_player_campaign_memory(
+    player_id: VerifiedPlayerId,
+    service: MemorySvc,
+    include_historical: bool = True,
+    max_turns: Annotated[int, Query(ge=1, le=2000)] = 500,
+) -> CampaignExportResponse:
+    """Exports the complete campaign memory bundle and telemetry count for portability/backup."""
+    return await service.export_campaign_state(
+        player_id=player_id,
+        include_historical=include_historical,
+        max_turns=max_turns,
+    )
+
+
+@router.delete(
+    "/{player_id}",
+    response_model=PlayerWipeResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def wipe_player_save_slot(
+    player_id: VerifiedPlayerId,
+    service: MemorySvc,
+) -> PlayerWipeResponse:
+    """Atomically deletes all narrative memory, temporal edges, and telemetry for player_id."""
+    return await service.wipe_player_slot(player_id)
