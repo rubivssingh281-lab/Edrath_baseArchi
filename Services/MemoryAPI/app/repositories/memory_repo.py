@@ -12,6 +12,7 @@ from app.models.memory import (
     TemporalMemoryEdge,
     WorldFactRecord,
 )
+from app.models.telemetry import TelemetryEventRecord
 
 
 class MemoryRepository:
@@ -340,3 +341,66 @@ class MemoryRepository:
         await self._db.execute(del_state)
         await self._db.flush()
         return int(res.rowcount or 0)
+
+    async def list_character_states(self, player_id: str) -> list[CharacterMemoryState]:
+        stmt = (
+            select(CharacterMemoryState)
+            .where(CharacterMemoryState.player_id == player_id)
+            .order_by(CharacterMemoryState.character_id.asc())
+        )
+        return list((await self._db.scalars(stmt)).all())
+
+    async def list_all_player_turns(
+        self,
+        player_id: str,
+        limit: int = 500,
+    ) -> list[DialogueTurnRecord]:
+        stmt = (
+            select(DialogueTurnRecord)
+            .where(DialogueTurnRecord.player_id == player_id)
+            .order_by(DialogueTurnRecord.id.asc())
+            .limit(limit)
+        )
+        return list((await self._db.scalars(stmt)).all())
+
+    async def count_player_telemetry_events(self, player_id: str) -> int:
+        stmt = (
+            select(func.count())
+            .select_from(TelemetryEventRecord)
+            .where(TelemetryEventRecord.player_id == player_id)
+        )
+        return int(await self._db.scalar(stmt) or 0)
+
+    async def wipe_player_slot(self, player_id: str) -> dict[str, int]:
+        delete_statements = (
+            (
+                "deleted_dialogue_turns",
+                delete(DialogueTurnRecord).where(DialogueTurnRecord.player_id == player_id),
+            ),
+            (
+                "deleted_character_states",
+                delete(CharacterMemoryState).where(CharacterMemoryState.player_id == player_id),
+            ),
+            (
+                "deleted_world_facts",
+                delete(WorldFactRecord).where(WorldFactRecord.player_id == player_id),
+            ),
+            (
+                "deleted_player_details",
+                delete(PlayerDetailRecord).where(PlayerDetailRecord.player_id == player_id),
+            ),
+            (
+                "deleted_temporal_edges",
+                delete(TemporalMemoryEdge).where(TemporalMemoryEdge.player_id == player_id),
+            ),
+            (
+                "deleted_telemetry_events",
+                delete(TelemetryEventRecord).where(TelemetryEventRecord.player_id == player_id),
+            ),
+        )
+        counts: dict[str, int] = {}
+        for field_name, stmt in delete_statements:
+            result = await self._db.execute(stmt)
+            counts[field_name] = int(result.rowcount or 0)
+        await self._db.flush()
+        return counts
