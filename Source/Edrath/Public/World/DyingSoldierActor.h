@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
 #include "Engine/HitResult.h"
+#include "Core/EdrathInteractableInterface.h"
 #include "DyingSoldierActor.generated.h"
 
 class USphereComponent;
@@ -19,7 +20,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnDyingSoldierInteractedSignature,
  * and speaks the fateful plea: "Do not let my daughter be born".
  */
 UCLASS()
-class EDRATH_API ADyingSoldierActor : public AActor
+class EDRATH_API ADyingSoldierActor : public AActor, public IEdrathInteractableInterface
 {
     GENERATED_BODY()
 
@@ -60,6 +61,11 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Edrath|Dialogue")
     void BindToDirector(AAct1PreAlphaSliceDirector* InDirector);
+
+    virtual bool CanInteract_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionPrompt_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionTargetName_Implementation() const override;
+    virtual bool ExecuteInteraction_Implementation(AActor* Interactor) override;
 
 protected:
     UFUNCTION()

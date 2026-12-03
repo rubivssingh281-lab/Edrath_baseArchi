@@ -136,3 +136,51 @@ UEdrathNarrativeSubsystem* APriestCorpseActor::GetNarrativeSubsystem() const
     }
     return nullptr;
 }
+
+bool APriestCorpseActor::CanInteract_Implementation(AActor* Interactor) const
+{
+    if (!Interactor || bMemoryReconstructed)
+    {
+        return false;
+    }
+    if (!bCorpseInspected)
+    {
+        return true;
+    }
+    return Interactor->FindComponentByClass<UBlackClockComponent>() != nullptr;
+}
+
+FText APriestCorpseActor::GetInteractionPrompt_Implementation(AActor* Interactor) const
+{
+    if (bMemoryReconstructed)
+    {
+        return NSLOCTEXT("Edrath", "PriestCorpseResolved", "Settlement Loop Broken — Memory Recovered");
+    }
+    if (!bCorpseInspected)
+    {
+        return NSLOCTEXT("Edrath", "PriestCorpseInspectPrompt", "[E] Inspect Sealed Sarcophagus");
+    }
+    if (Interactor && Interactor->FindComponentByClass<UBlackClockComponent>())
+    {
+        return NSLOCTEXT("Edrath", "PriestCorpseReconstructPrompt", "[E] Reconstruct 114-Year Memory (Black Clock)");
+    }
+    return NSLOCTEXT("Edrath", "PriestCorpseNeedsClock", "Requires Black Clock Resonance");
+}
+
+FText APriestCorpseActor::GetInteractionTargetName_Implementation() const
+{
+    return NSLOCTEXT("Edrath", "PriestCorpseName", "Settlement Priest's Sarcophagus");
+}
+
+bool APriestCorpseActor::ExecuteInteraction_Implementation(AActor* Interactor)
+{
+    if (!CanInteract_Implementation(Interactor))
+    {
+        return false;
+    }
+    if (!bCorpseInspected)
+    {
+        return InspectCorpse(Interactor);
+    }
+    return ReconstructMemory(Interactor);
+}
