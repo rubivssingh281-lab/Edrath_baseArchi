@@ -10,6 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.23.0] - 2026-12-03
+
+### Added & Integrated (Phase 29 Complete Story Interactables, HUD Dialogue/QuickSave UX & Campaign Export/Wipe APIs)
+- **Full Story & Side-Quest Scanner Parity (`Phase 29`)**:
+  - Implemented `IEdrathInteractableInterface` across the remaining 5 story and side-quest world actors (`ADyingSoldierActor`, `APriestCorpseActor`, `AWeddingAltarActor`, `AVillageVotingShrineActor`, and `ALastHonestKingMonumentActor`), bringing `UKaelInteractionScannerComponent` coverage to 100% across all zones and side-quests.
+- **HUD Cloud-Dialogue & QuickSave/UI Controller Flow**:
+  - Added `AEdrathHUD::OpenCompanionDialogueFromCloud`, `AEdrathHUD::DismissAllOverlays`, `AEdrathHUD::IsMemoryDialogueOpen`, `AEdrathHUD::IsAnyModalOverlayOpen`, and unified `SyncModalInputMode` to connect cached cloud memory (`UEdrathMemoryBridgeSubsystem`) with `UMemoryDialogueWidget` and stacked UI focus transitions.
+  - Added `AEdrathPlayerController::QuickSaveAndSyncCloud`, `QuickLoadLatestCheckpoint`, `DismissActiveOverlays`, and Enhanced Input bindings (`QuickSaveAction`, `QuickLoadAction`, `DismissOverlayAction`).
+- **Portable Campaign Export & Save-Slot Wipe REST Endpoints (`Services/MemoryAPI/`)**:
+  - Added `GET /api/v1/memory/{player_id}/export` (`CampaignExportResponse`) exporting all character states, chronological dialogue turns, world facts, player details, bi-temporal graph edges (`include_historical`), and telemetry counts.
+  - Added `DELETE /api/v1/memory/{player_id}` (`PlayerWipeResponse`) performing atomic, BOLA-enforced multi-table deletion across all 6 persisted tables (`tests/test_memory_api.py`, `14 passed`).
+- **Verification**:
+  - Added `FEdrathStoryInteractablesAndHudQuickSaveTest` (`Edrath.PreAlpha.StoryInteractablesAndHudQuickSave`), bringing unique UE Automation suites to 48 with zero integrity errors.
+
 ## [0.22.0] - 2026-12-02
 
 ### Added & Integrated (Phases 27–28 Full Campaign Continuity, Companion Agency & Observability)

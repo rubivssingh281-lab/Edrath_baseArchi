@@ -3777,6 +3777,153 @@ bool FEdrathCompanionInteractAndCampaignActsTest::RunTest(const FString&)
 }
 
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathStoryInteractablesAndHudQuickSaveTest,
+    "Edrath.PreAlpha.StoryInteractablesAndHudQuickSave",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathStoryInteractablesAndHudQuickSaveTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UGameInstance* GameInstance = NewObject<UGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->Init();
+
+    AKaelCharacter* Kael = TestWorld->SpawnActor<AKaelCharacter>();
+    ADyingSoldierActor* Soldier = TestWorld->SpawnActor<ADyingSoldierActor>();
+    APriestCorpseActor* Priest = TestWorld->SpawnActor<APriestCorpseActor>();
+    AWeddingAltarActor* WeddingAltar = TestWorld->SpawnActor<AWeddingAltarActor>();
+    AVillageVotingShrineActor* VotingShrine = TestWorld->SpawnActor<AVillageVotingShrineActor>();
+    ALastHonestKingMonumentActor* KingMonument = TestWorld->SpawnActor<ALastHonestKingMonumentActor>();
+    AEdrathHUD* HUD = TestWorld->SpawnActor<AEdrathHUD>();
+    AEdrathPlayerController* PC = TestWorld->SpawnActor<AEdrathPlayerController>();
+    UEdrathSaveSubsystem* SaveSys = GameInstance ? GameInstance->GetSubsystem<UEdrathSaveSubsystem>() : nullptr;
+    UEdrathMemoryBridgeSubsystem* MemoryBridge = GameInstance ? GameInstance->GetSubsystem<UEdrathMemoryBridgeSubsystem>() : nullptr;
+
+    TestNotNull(TEXT("Kael must spawn cleanly"), Kael);
+    TestNotNull(TEXT("DyingSoldier must spawn cleanly"), Soldier);
+    TestNotNull(TEXT("PriestCorpse must spawn cleanly"), Priest);
+    TestNotNull(TEXT("WeddingAltar must spawn cleanly"), WeddingAltar);
+    TestNotNull(TEXT("VotingShrine must spawn cleanly"), VotingShrine);
+    TestNotNull(TEXT("KingMonument must spawn cleanly"), KingMonument);
+    TestNotNull(TEXT("EdrathHUD must spawn cleanly"), HUD);
+    TestNotNull(TEXT("EdrathPlayerController must spawn cleanly"), PC);
+    TestNotNull(TEXT("SaveSubsystem must be available"), SaveSys);
+    TestNotNull(TEXT("MemoryBridge must be available"), MemoryBridge);
+
+    if (Kael && Soldier && Priest && WeddingAltar && VotingShrine && KingMonument)
+    {
+        // 1. DyingSoldier two-state interaction
+        TestTrue(TEXT("DyingSoldier implements IEdrathInteractableInterface"),
+            Soldier->GetClass()->ImplementsInterface(UEdrathInteractableInterface::StaticClass()));
+        TestTrue(TEXT("DyingSoldier accepts initial interaction"),
+            IEdrathInteractableInterface::Execute_CanInteract(Soldier, Kael));
+        TestTrue(TEXT("DyingSoldier triggers dialogue on interaction"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(Soldier, Kael));
+        TestTrue(TEXT("DyingSoldier marks dialogue triggered"), Soldier->HasTriggeredDialogue());
+        TestFalse(TEXT("DyingSoldier blocks repeat interaction"),
+            IEdrathInteractableInterface::Execute_CanInteract(Soldier, Kael));
+
+        // 2. PriestCorpse two-stage forensic inspection -> Black Clock memory reconstruction
+        TestTrue(TEXT("PriestCorpse implements IEdrathInteractableInterface"),
+            Priest->GetClass()->ImplementsInterface(UEdrathInteractableInterface::StaticClass()));
+        TestTrue(TEXT("PriestCorpse inspect step succeeds"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(Priest, Kael));
+        TestTrue(TEXT("PriestCorpse reconstruction step succeeds with Kael BlackClock"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(Priest, Kael));
+        TestTrue(TEXT("PriestCorpse breaks settlement loop"), Priest->HasBrokenSettlementLoop());
+        TestFalse(TEXT("PriestCorpse closes interaction once loop broken"),
+            IEdrathInteractableInterface::Execute_CanInteract(Priest, Kael));
+
+        // 3. WeddingAltar inspect -> resolve
+        TestTrue(TEXT("WeddingAltar implements IEdrathInteractableInterface"),
+            WeddingAltar->GetClass()->ImplementsInterface(UEdrathInteractableInterface::StaticClass()));
+        TestTrue(TEXT("WeddingAltar inspect step succeeds"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(WeddingAltar, Kael));
+        TestTrue(TEXT("WeddingAltar marks inspected"), WeddingAltar->IsAltarInspected());
+        TestTrue(TEXT("WeddingAltar resolve step succeeds"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(WeddingAltar, Kael));
+        TestTrue(TEXT("WeddingAltar marks resolved"), WeddingAltar->IsWeddingResolved());
+        TestFalse(TEXT("WeddingAltar blocks post-resolution interaction"),
+            IEdrathInteractableInterface::Execute_CanInteract(WeddingAltar, Kael));
+
+        // 4. VillageVotingShrine inspect ledger -> cast final ballot
+        TestTrue(TEXT("VotingShrine implements IEdrathInteractableInterface"),
+            VotingShrine->GetClass()->ImplementsInterface(UEdrathInteractableInterface::StaticClass()));
+        TestTrue(TEXT("VotingShrine inspect ledger step succeeds"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(VotingShrine, Kael));
+        TestTrue(TEXT("VotingShrine marks ledger inspected"), VotingShrine->IsLedgerInspected());
+        TestTrue(TEXT("VotingShrine cast final vote step succeeds"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(VotingShrine, Kael));
+        TestTrue(TEXT("VotingShrine marks vote resolved"), VotingShrine->IsVoteResolved());
+
+        // 5. LastHonestKingMonument inspect plaque -> resolve confession
+        TestTrue(TEXT("KingMonument implements IEdrathInteractableInterface"),
+            KingMonument->GetClass()->ImplementsInterface(UEdrathInteractableInterface::StaticClass()));
+        TestTrue(TEXT("KingMonument inspect plaque step succeeds"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(KingMonument, Kael));
+        TestTrue(TEXT("KingMonument marks plaque inspected"), KingMonument->IsPlaqueInspected());
+        TestTrue(TEXT("KingMonument resolve confession step succeeds"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(KingMonument, Kael));
+        TestTrue(TEXT("KingMonument marks resolved"), KingMonument->IsMonumentResolved());
+    }
+
+    if (HUD && MemoryBridge)
+    {
+        TestFalse(TEXT("HUD starts with no modal overlays open"), HUD->IsAnyModalOverlayOpen());
+        TestFalse(TEXT("HUD starts with dialogue overlay closed"), HUD->IsMemoryDialogueOpen());
+        TestEqual(TEXT("DismissAllOverlays returns 0 when idle"), HUD->DismissAllOverlays(), 0);
+
+        const FString MockCloudPayload = TEXT(
+            "{\"player_id\":\"kael_save_01\",\"character_id\":\"Maevra\","
+            "\"character_state\":{\"character_id\":\"Maevra\",\"loyalty\":76.0,\"suspicion\":10.0,"
+            "\"emotional_stance\":\"Devoted\",\"rolling_summary\":\"Restored oath from Veyl.\","
+            "\"total_turns\":3},\"recent_turns\":[],\"world_facts\":[],\"player_details\":[],"
+            "\"active_graph_edges\":[{\"subject\":\"KingMonument\",\"predicate\":\"CONFESSION_STATUS\","
+            "\"object_value\":\"Exposed\",\"fact_summary\":\"Kael exposed the royal accomplice.\","
+            "\"timeline_state\":\"PresentTimeline\",\"valid_from_chapter\":3,\"valid_to_chapter\":null,\"confidence\":0.99}]}");
+        FEdrathRestoredMemoryContext Restored;
+        TestTrue(TEXT("MemoryBridge parses restored companion JSON cleanly"),
+            MemoryBridge->ParseCharacterContextJson(MockCloudPayload, Restored));
+
+        UMemoryDialogueWidget* DialogueWidget = NewObject<UMemoryDialogueWidget>(TestWorld);
+        if (DialogueWidget)
+        {
+            DialogueWidget->PopulateFromRestoredMemory(
+                Restored,
+                FText::FromString(TEXT("Do you still keep the locket?")),
+                { FText::FromString(TEXT("I kept my oath.")) });
+            TestTrue(TEXT("DialogueWidget marks active after cloud restore"),
+                DialogueWidget->IsDialogueActive());
+            DialogueWidget->Dismiss();
+            TestFalse(TEXT("DialogueWidget closes cleanly on Dismiss"),
+                DialogueWidget->IsDialogueActive());
+        }
+    }
+
+    if (PC && SaveSys)
+    {
+        const FString QuickSlot = TEXT("Edrath_Stage7_QuickSave_Test");
+        TestTrue(TEXT("QuickSaveAndSyncCloud saves checkpoint to disk"),
+            PC->QuickSaveAndSyncCloud(QuickSlot));
+        TestTrue(TEXT("QuickSave slot exists on disk"),
+            SaveSys->DoesSaveSlotExist(QuickSlot, 0));
+        TestTrue(TEXT("QuickLoadLatestCheckpoint restores saved checkpoint"),
+            PC->QuickLoadLatestCheckpoint(QuickSlot));
+        SaveSys->DeleteSaveSlot(QuickSlot, 0);
+    }
+
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
+
 
 
 

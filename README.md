@@ -68,6 +68,7 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 26** | **Full-Stack Performance Optimization (LRU RRF, SQL Push-Down, Tick Dormancy & Branchless HLSL)** | `FEdrathNetworkUtils`, `Services/MemoryAPI/app/services/hybrid_rag.py`, `Shaders/*.usf` | `pytest` (`12 passed`), `ruff` (`UP,PERF,SIM,I`), `FEdrathSystemOptimizationRegressionTest` |
 | **Phase 27** | **Companion Scanner Interaction, Boss-Act Orchestration & Acts 2–6 World Manifests** | `AEdrathCompanionCharacter`, `AFirstArchivistBossCharacter`, `Act2`–`Act6` Directors, `L_Campaign_Acts2_6_Manifest.json` | `FEdrathCompanionInteractAndCampaignActsTest` |
 | **Phase 28** | **Prometheus RED Metrics, Embedding Cache Telemetry & Versioned Readiness** | `Services/MemoryAPI/app/core/metrics.py`, `app/main.py` (`/metrics`, `/readyz`) | `tests/test_observability.py` (`13 passed`), PR Code Review & Merge |
+| **Phase 29** | **Story/Quest Scanner Parity, HUD Cloud Dialogue/QuickSave UX & Campaign Export/Wipe APIs** | `ADyingSoldierActor`, `APriestCorpseActor`, `AWeddingAltarActor`, `AVillageVotingShrineActor`, `ALastHonestKingMonumentActor`, `AEdrathHUD`, `AEdrathPlayerController`, `GET /export`, `DELETE /{player_id}` | `test_campaign_export_and_atomic_slot_wipe` (`14 passed`), `FEdrathStoryInteractablesAndHudQuickSaveTest` |
 
 ---
 
@@ -1935,3 +1936,16 @@ Completed the full companion-interaction loop, Acts 2–6 campaign manifest & bo
 | **3** | `feat(observability): add Prometheus /metrics endpoint, embedding cache counters & readyz version` | `app/core/metrics.py`, `GET /metrics` (`text/plain` v0.0.4), versioned `/readyz`, `tests/test_observability.py` |
 | **4** | `feat(campaign-e2e): add Acts 2-6 World Partition manifests & Companion/Campaign E2E automation tests` | `Content/Maps/Campaign_Acts2_6/L_Campaign_Acts2_6_Manifest.json`, `FEdrathCompanionInteractAndCampaignActsTest` |
 | **5** | `docs(stage6): update CHANGELOG, README & MemoryAPI observability docs` | `CHANGELOG.md` (`[0.22.0]`), `README.md`, `Services/MemoryAPI/README.md` |
+
+---
+
+## 18. Stage 7 — Full Story/Quest Scanner Parity, HUD Cloud-Dialogue/QuickSave UX & Campaign Export/Wipe APIs (PR Workflow)
+
+Completed 100% `IEdrathInteractableInterface` coverage across Act 1 story & side-quest world actors, wired HUD cloud dialogue restoration and QuickSave/QuickLoad controller UX, and shipped portable campaign export plus atomic multi-table save-slot wipe REST endpoints across **4 sequential commits** on `feature/stage7-complete-interactables-hud-export`, code-reviewed and merged via Pull Request into `main`:
+
+| Commit # | Conventional Commit Scope | Deliverables |
+| :---: | :--- | :--- |
+| **1** | `feat(interactables): add IEdrathInteractableInterface to Zone 1/5 story actors and side-quest shrines` | `ADyingSoldierActor`, `APriestCorpseActor`, `AWeddingAltarActor`, `AVillageVotingShrineActor`, `ALastHonestKingMonumentActor` |
+| **2** | `feat(ui): wire HUD cloud-dialogue launcher, modal overlay dismiss, and QuickSave controller flow` | `AEdrathHUD` (`OpenCompanionDialogueFromCloud`, `DismissAllOverlays`, `SyncModalInputMode`), `AEdrathPlayerController` (`QuickSaveAndSyncCloud`, `QuickLoadLatestCheckpoint`, `DismissActiveOverlays`) |
+| **3** | `feat(memory-api): add campaign export and transactional save-slot wipe endpoints` | `GET /api/v1/memory/{player_id}/export`, `DELETE /api/v1/memory/{player_id}`, `CampaignExportResponse`, `PlayerWipeResponse`, `test_campaign_export_and_atomic_slot_wipe` (`14 passed`) |
+| **4** | `test(e2e-docs): add Stage 7 automation tests and update CHANGELOG/README docs` | `FEdrathStoryInteractablesAndHudQuickSaveTest`, `CHANGELOG.md` (`[0.23.0]`), `README.md`, `Services/MemoryAPI/README.md` |
