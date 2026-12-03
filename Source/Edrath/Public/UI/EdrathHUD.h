@@ -54,8 +54,22 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|HUD")
     void OpenMemoryDialogue(const FText& SpeakerName, const FText& DialogueText, const TArray<FText>& Choices);
 
+    /** Opens companion dialogue pre-populated with cached cloud memory & temporal graph truths. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|HUD|Memory")
+    bool OpenCompanionDialogueFromCloud(
+        FName CharacterId,
+        const FText& OpeningPrompt,
+        const TArray<FText>& Choices,
+        int32 Chapter = 1,
+        const FString& TimelineState = TEXT("PresentTimeline"),
+        bool bSyncChoicesToMemoryApi = true);
+
     UFUNCTION(BlueprintCallable, Category="Edrath|HUD")
     void CloseMemoryDialogue();
+
+    /** Dismisses any open ledger, contradiction board, or dialogue overlay and restores GameOnly input. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|HUD")
+    int32 DismissAllOverlays();
 
     UFUNCTION(BlueprintCallable, Category="Edrath|HUD")
     void SetReticlePerspectiveMode(EEdrathCameraMode NewCameraMode);
@@ -92,6 +106,12 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Edrath|HUD")
     bool IsContradictionBoardOpen() const { return bIsContradictionBoardOpen; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|HUD")
+    bool IsMemoryDialogueOpen() const;
+
+    UFUNCTION(BlueprintPure, Category="Edrath|HUD")
+    bool IsAnyModalOverlayOpen() const;
 
     UFUNCTION(BlueprintPure, Category="Edrath|HUD")
     UBlackClockWidget* GetBlackClockWidget() const { return BlackClockWidget; }
@@ -158,6 +178,8 @@ protected:
     TObjectPtr<UEdrathTouchControlsWidget> TouchControlsWidget;
 
 private:
+    void SyncModalInputMode(UUserWidget* PreferredFocusWidget = nullptr) const;
+
     bool bIsLedgerOpen = false;
     bool bIsContradictionBoardOpen = false;
     float CachedPoiseRatio = 1.0f;

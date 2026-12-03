@@ -71,6 +71,18 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Input|UI")
     void ToggleContradictionBoard();
 
+    /** Dismisses any active HUD modal overlay cleanly. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Input|UI")
+    bool DismissActiveOverlays();
+
+    /** Saves current gameplay state to disk and triggers asynchronous MemoryAPI snapshot sync. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Input|SaveSystem")
+    bool QuickSaveAndSyncCloud(const FString& SlotName = TEXT(""));
+
+    /** Loads the most recent local quick-save slot and closes active modal overlays. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Input|SaveSystem")
+    bool QuickLoadLatestCheckpoint(const FString& SlotName = TEXT(""));
+
     /** Connects virtual mobile touch overlay delegates cleanly to controller action handlers. */
     UFUNCTION(BlueprintCallable, Category="Edrath|Input|Touch")
     void BindTouchControlsWidget(UEdrathTouchControlsWidget* TouchWidget);
@@ -130,6 +142,18 @@ protected:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Input|Actions")
     TObjectPtr<UInputAction> ToggleContradictionAction;
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Input|Actions")
+    TObjectPtr<UInputAction> QuickSaveAction;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Input|Actions")
+    TObjectPtr<UInputAction> QuickLoadAction;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Input|Actions")
+    TObjectPtr<UInputAction> DismissOverlayAction;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|SaveSystem")
+    FString DefaultQuickSaveSlotName = TEXT("Edrath_QuickSave");
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Input|BlackClock")
     float DefaultEchoStrikeLookbackSeconds = 3.0f;
 
@@ -138,6 +162,9 @@ protected:
 
 private:
     void HandleInteractInputWrapper();
+    void HandleQuickSaveInputWrapper();
+    void HandleQuickLoadInputWrapper();
+    void HandleDismissOverlayInputWrapper();
 
     TWeakObjectPtr<UEdrathTouchControlsWidget> BoundTouchControls;
 };
