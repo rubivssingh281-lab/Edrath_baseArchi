@@ -15,4 +15,7 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Edrath|Core")
     bool IsMobileBuild() const;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Telemetry")
+    bool bFlushTelemetrySpoolOnShutdown = true;
 };

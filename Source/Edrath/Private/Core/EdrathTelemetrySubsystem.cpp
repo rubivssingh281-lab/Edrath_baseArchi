@@ -6,6 +6,8 @@
 #include "Engine/World.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Narrative/EdrathNarrativeSubsystem.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
@@ -227,6 +229,26 @@ bool UEdrathTelemetrySubsystem::DispatchTelemetryBatchAsync()
         });
 
     return Request->ProcessRequest();
+}
+
+FString UEdrathTelemetrySubsystem::FlushTelemetrySpoolToDisk(const FString& OptionalFilePath)
+{
+    if (EventQueue.Num() == 0)
+    {
+        return FString();
+    }
+
+    const FString TargetPath = OptionalFilePath.IsEmpty()
+        ? (FPaths::ProjectSavedDir() / TEXT("Telemetry") / FString::Printf(TEXT("Session_%s.json"), *CurrentSessionId.ToString(EGuidFormats::Digits)))
+        : OptionalFilePath;
+    const FString PayloadJson = FlushAndSerializeTelemetryBatch();
+    if (!FFileHelper::SaveStringToFile(PayloadJson, *TargetPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+    {
+        return FString();
+    }
+
+    RecordBreadcrumb(TEXT("Telemetry"), FString::Printf(TEXT("Spool saved to %s"), *TargetPath));
+    return TargetPath;
 }
 
 void UEdrathTelemetrySubsystem::ClearQueue()
