@@ -9,6 +9,7 @@ from app.models.memory import (
     CharacterMemoryState,
     DialogueTurnRecord,
     PlayerDetailRecord,
+    PlayerSlotEpoch,
     TemporalMemoryEdge,
     WorldFactRecord,
 )
@@ -402,5 +403,57 @@ class MemoryRepository:
         for field_name, stmt in delete_statements:
             result = await self._db.execute(stmt)
             counts[field_name] = int(result.rowcount or 0)
+        await self.bump_wipe_epoch(player_id)
         await self._db.flush()
         return counts
+
+    async def get_wipe_epoch(self, player_id: str) -> int:
+        stmt = select(PlayerSlotEpoch.wipe_epoch).where(PlayerSlotEpoch.player_id == player_id)
+        val = await self._db.scalar(stmt)
+        return int(val or 0)
+
+    async def bump_wipe_epoch(self, player_id: str) -> int:
+        now = datetime.now(UTC)
+        stmt = select(PlayerSlotEpoch).where(PlayerSlotEpoch.player_id == player_id)
+        record = await self._db.scalar(stmt)
+        if record is None:
+            record = PlayerSlotEpoch(player_id=player_id, wipe_epoch=1, updated_at=now)
+            self._db.add(record)
+        else:
+            record.wipe_epoch += 1
+            record.updated_at = now
+        await self._db.flush()
+        return record.wipe_epoch
+
+    async def insert_historical_temporal_edge(
+        self,
+        player_id: str,
+        subject: str,
+        predicate: str,
+        object_value: str,
+        fact_summary: str,
+        valid_from_chapter: int,
+        valid_to_chapter: int,
+        timeline_state: str,
+        confidence: float,
+        embedding_json: str,
+    ) -> TemporalMemoryEdge:
+        now = datetime.now(UTC)
+        edge = TemporalMemoryEdge(
+            player_id=player_id,
+            subject=subject,
+            predicate=predicate,
+            object_value=object_value,
+            fact_summary=fact_summary,
+            timeline_state=timeline_state,
+            valid_from_chapter=valid_from_chapter,
+            valid_to_chapter=valid_to_chapter,
+            valid_at=now,
+            invalidated_at=now,
+            tx_recorded_at=now,
+            confidence=confidence,
+            embedding_json=embedding_json,
+        )
+        self._db.add(edge)
+        await self._db.flush()
+        return edge

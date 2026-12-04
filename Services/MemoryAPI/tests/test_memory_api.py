@@ -11,6 +11,8 @@ from app.core.config import settings
 from app.core.database import Base, build_async_engine, get_db, get_session_factory
 from app.core.security import mint_player_scope_token
 from app.main import app
+from app.repositories.memory_repo import MemoryRepository
+from app.services.memory_service import run_background_turn_extraction
 
 
 @pytest.fixture()
@@ -636,3 +638,132 @@ async def test_campaign_export_and_atomic_slot_wipe(api_client: AsyncClient) -> 
     )
     assert other_export.status_code == 200
     assert len(other_export.json()["dialogue_turns"]) == 1
+
+
+async def test_campaign_import_roundtrip_and_wipe_epoch_race_guard(
+    api_client: AsyncClient,
+) -> None:
+    hero_token = mint_player_scope_token("import_hero")
+    other_token = mint_player_scope_token("stranger_hero")
+    hero_headers = {"X-Player-Token": hero_token}
+
+    # Build a full campaign payload matching exported fields (including historical edge)
+    import_payload = {
+        "replace_existing": True,
+        "character_states": [
+            {
+                "character_id": "Ilyra",
+                "loyalty": 84.0,
+                "suspicion": 6.0,
+                "emotional_stance": "Devoted",
+                "rolling_summary": "Survived the crypt loop and forged an oath at Veyl.",
+            }
+        ],
+        "dialogue_turns": [
+            {
+                "character_id": "Ilyra",
+                "speaker": "Kael",
+                "utterance": "We will break the seven-day bell together.",
+                "loyalty_delta": 10.0,
+                "suspicion_delta": 0.0,
+            }
+        ],
+        "world_facts": [
+            {
+                "fact_tag": "Story.Act1.LoopBroken",
+                "statement": "The eighth dawn broke cleanly above the settlement.",
+                "mutation_version": 2,
+                "region": "Veyl",
+            }
+        ],
+        "player_details": [
+            {
+                "detail_key": "promised_oath",
+                "detail_value": "Preserve Maevra's locket",
+                "category": "PlayerVow",
+            }
+        ],
+        "temporal_graph_edges": [
+            {
+                "subject": "CryptBell",
+                "predicate": "BELL_STATE",
+                "object_value": "Intact",
+                "fact_summary": "In Chapter 1 the crypt bell tolls endlessly.",
+                "timeline_state": "PresentTimeline",
+                "valid_from_chapter": 1,
+                "valid_to_chapter": 2,
+                "confidence": 0.95,
+            },
+            {
+                "subject": "CryptBell",
+                "predicate": "BELL_STATE",
+                "object_value": "Shattered",
+                "fact_summary": "In Chapter 2 Kael shattered the crypt bell.",
+                "timeline_state": "PresentTimeline",
+                "valid_from_chapter": 2,
+                "valid_to_chapter": None,
+                "confidence": 1.0,
+            },
+        ],
+    }
+
+    # BOLA check: stranger token cannot import into import_hero
+    bola_import = await api_client.post(
+        "/api/v1/memory/import_hero/import",
+        json=import_payload,
+        headers={"X-Player-Token": other_token},
+    )
+    assert bola_import.status_code == 403
+
+    imp_resp = await api_client.post(
+        "/api/v1/memory/import_hero/import",
+        json=import_payload,
+        headers=hero_headers,
+    )
+    assert imp_resp.status_code == 200
+    imp_body = imp_resp.json()
+    assert imp_body["imported_character_states"] == 1
+    assert imp_body["imported_dialogue_turns"] == 1
+    assert imp_body["imported_world_facts"] == 1
+    assert imp_body["imported_player_details"] == 1
+    assert imp_body["imported_temporal_edges"] == 2
+
+    # Export immediately verifies restored loyalty wasn't double-counted and historical edge kept
+    exp_resp = await api_client.get(
+        "/api/v1/memory/import_hero/export",
+        headers=hero_headers,
+    )
+    assert exp_resp.status_code == 200
+    exp = exp_resp.json()
+    assert exp["character_states"][0]["loyalty"] == 84.0
+    assert len(exp["dialogue_turns"]) == 1
+    assert len(exp["temporal_graph_edges"]) == 2
+    assert any(e["valid_to_chapter"] == 2 for e in exp["temporal_graph_edges"])
+    assert any(e["valid_to_chapter"] is None for e in exp["temporal_graph_edges"])
+
+    # Verify stale background extraction captured before DELETE /{player_id} is aborted by epoch
+    session_factory = app.dependency_overrides[get_session_factory]()
+    async with session_factory() as db:
+        captured_epoch = await MemoryRepository(db).get_wipe_epoch("import_hero")
+
+    wipe_resp = await api_client.delete("/api/v1/memory/import_hero", headers=hero_headers)
+    assert wipe_resp.status_code == 200
+
+    # Simulate delayed in-flight BackgroundTasks firing after slot wipe completed
+    await run_background_turn_extraction(
+        session_factory=session_factory,
+        player_id="import_hero",
+        character_id="Ilyra",
+        speaker="Kael",
+        utterance="I swore to guard Maevra after the wipe.",
+        chapter=3,
+        timeline_state="PresentTimeline",
+        expected_wipe_epoch=captured_epoch,
+    )
+
+    after_stale = await api_client.get(
+        "/api/v1/memory/import_hero/export",
+        headers=hero_headers,
+    )
+    assert after_stale.status_code == 200
+    assert after_stale.json()["temporal_graph_edges"] == []
