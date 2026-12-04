@@ -8,6 +8,8 @@ from app.core.config import settings
 from app.repositories.memory_repo import MemoryRepository
 from app.schemas.memory import (
     CampaignExportResponse,
+    CampaignImportRequest,
+    CampaignImportResponse,
     CharacterContextResponse,
     CharacterMemoryStateResponse,
     DialogueTurnCreateRequest,
@@ -380,6 +382,94 @@ class MemoryService:
             **counts,
         )
 
+    async def import_campaign_state(
+        self,
+        player_id: str,
+        payload: CampaignImportRequest,
+    ) -> CampaignImportResponse:
+        if payload.replace_existing:
+            await self._repo.wipe_player_slot(player_id)
+
+        now = datetime.now(UTC)
+        for char_state in payload.character_states:
+            state = await self._repo.get_or_create_character_state(
+                player_id, char_state.character_id
+            )
+            state.loyalty = char_state.loyalty
+            state.suspicion = char_state.suspicion
+            state.emotional_stance = char_state.emotional_stance
+            state.rolling_summary = char_state.rolling_summary
+            state.updated_at = now
+
+        for turn in payload.dialogue_turns:
+            await self._repo.get_or_create_character_state(player_id, turn.character_id)
+            await self._repo.insert_dialogue_turn(
+                player_id=player_id,
+                character_id=turn.character_id,
+                speaker=turn.speaker,
+                utterance=turn.utterance,
+                loyalty_delta=turn.loyalty_delta,
+                suspicion_delta=turn.suspicion_delta,
+                idempotency_key=None,
+            )
+
+        for fact in payload.world_facts:
+            await self.upsert_world_fact(player_id, fact)
+
+        for detail in payload.player_details:
+            await self._repo.upsert_player_detail(
+                player_id=player_id,
+                detail_key=detail.detail_key,
+                detail_value=detail.detail_value,
+                category=detail.category,
+            )
+
+        sorted_edges = sorted(
+            payload.temporal_graph_edges,
+            key=lambda item: item.valid_from_chapter,
+        )
+        for edge in sorted_edges:
+            if edge.valid_to_chapter is not None:
+                text_repr = (
+                    f"{edge.subject} {edge.predicate} {edge.object_value}: {edge.fact_summary}"
+                )
+                emb_json = encode_embedding(embed_text(text_repr))
+                await self._repo.insert_historical_temporal_edge(
+                    player_id=player_id,
+                    subject=edge.subject,
+                    predicate=edge.predicate,
+                    object_value=edge.object_value,
+                    fact_summary=edge.fact_summary,
+                    valid_from_chapter=edge.valid_from_chapter,
+                    valid_to_chapter=edge.valid_to_chapter,
+                    timeline_state=edge.timeline_state,
+                    confidence=edge.confidence,
+                    embedding_json=emb_json,
+                )
+            else:
+                await self.upsert_temporal_edge(
+                    player_id=player_id,
+                    payload=TemporalGraphEdgeUpsertRequest(
+                        subject=edge.subject,
+                        predicate=edge.predicate,
+                        object_value=edge.object_value,
+                        fact_summary=edge.fact_summary,
+                        chapter=edge.valid_from_chapter,
+                        timeline_state=edge.timeline_state,
+                        confidence=edge.confidence,
+                    ),
+                )
+
+        return CampaignImportResponse(
+            player_id=player_id,
+            replaced_existing=payload.replace_existing,
+            imported_character_states=len(payload.character_states),
+            imported_dialogue_turns=len(payload.dialogue_turns),
+            imported_world_facts=len(payload.world_facts),
+            imported_player_details=len(payload.player_details),
+            imported_temporal_edges=len(payload.temporal_graph_edges),
+        )
+
 
 async def run_background_turn_extraction(
     session_factory: async_sessionmaker[AsyncSession],
@@ -389,6 +479,7 @@ async def run_background_turn_extraction(
     utterance: str,
     chapter: int,
     timeline_state: str,
+    expected_wipe_epoch: int | None = None,
 ) -> None:
     """Asynchronously extracts temporal narrative triples after POST /turns returns HTTP 201."""
     triples = extract_temporal_triples(
@@ -401,6 +492,11 @@ async def run_background_turn_extraction(
 
     async with session_factory() as session:
         repo = MemoryRepository(session)
+        # Abort cleanly if DELETE /{player_id} wiped the slot while this background job was queued
+        if expected_wipe_epoch is not None:
+            current_epoch = await repo.get_wipe_epoch(player_id)
+            if current_epoch != expected_wipe_epoch:
+                return
         service = MemoryService(repo)
         for triple in triples:
             await service.upsert_temporal_edge(

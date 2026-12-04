@@ -63,3 +63,32 @@ void AMemoryFruitTreeActor::ModifyMemoryAnchor(FGameplayTag AnchorTag, FText Mut
         }
     }
 }
+
+bool AMemoryFruitTreeActor::CanInteract_Implementation(AActor* Interactor) const
+{
+    return Interactor != nullptr && !bHasBeenHarvested;
+}
+
+FText AMemoryFruitTreeActor::GetInteractionPrompt_Implementation(AActor* Interactor) const
+{
+    if (bHasBeenHarvested)
+    {
+        return NSLOCTEXT("Edrath", "FruitTreeHarvestedPrompt", "Luminous Fruit Harvested");
+    }
+    return NSLOCTEXT("Edrath", "FruitTreeHarvestPrompt", "[E] Harvest Memory Fruit");
+}
+
+FText AMemoryFruitTreeActor::GetInteractionTargetName_Implementation() const
+{
+    return NSLOCTEXT("Edrath", "FruitTreeTargetName", "Hollowgreen Memory Fruit Tree");
+}
+
+bool AMemoryFruitTreeActor::ExecuteInteraction_Implementation(AActor* Interactor)
+{
+    if (!CanInteract_Implementation(Interactor))
+    {
+        return false;
+    }
+    HarvestMemoryFruit(Interactor);
+    return bHasBeenHarvested;
+}

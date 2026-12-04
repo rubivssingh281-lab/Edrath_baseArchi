@@ -136,3 +136,15 @@ class TemporalMemoryEdge(Base):
     )
     confidence: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
     embedding_json: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class PlayerSlotEpoch(Base):
+    """Monotonic save-slot wipe counter fencing stale background extractors against wipes."""
+
+    __tablename__ = "player_slot_epochs"
+
+    player_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    wipe_epoch: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
+    )

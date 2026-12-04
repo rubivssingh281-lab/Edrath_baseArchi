@@ -15,6 +15,8 @@ from app.core.security import (
 from app.repositories.memory_repo import MemoryRepository
 from app.schemas.memory import (
     CampaignExportResponse,
+    CampaignImportRequest,
+    CampaignImportResponse,
     CharacterContextResponse,
     DialogueTurnCreateRequest,
     DialogueTurnResponse,
@@ -60,8 +62,10 @@ async def record_dialogue_turn(
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> DialogueTurnResponse:
     """Logs a turn synchronously and extracts temporal knowledge-graph triples asynchronously."""
-    service = MemoryService(MemoryRepository(db))
+    repo = MemoryRepository(db)
+    service = MemoryService(repo)
     response = await service.record_turn(player_id, payload, idempotency_key)
+    captured_epoch = await repo.get_wipe_epoch(player_id)
     # Release DB write lock before FastAPI triggers BackgroundTasks on the same WAL file
     await db.commit()
     background_tasks.add_task(
@@ -73,6 +77,7 @@ async def record_dialogue_turn(
         payload.utterance,
         payload.chapter,
         payload.timeline_state,
+        captured_epoch,
     )
     return response
 
@@ -223,6 +228,20 @@ async def export_player_campaign_memory(
         include_historical=include_historical,
         max_turns=max_turns,
     )
+
+
+@router.post(
+    "/{player_id}/import",
+    response_model=CampaignImportResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def import_player_campaign_memory(
+    player_id: VerifiedPlayerId,
+    payload: CampaignImportRequest,
+    service: MemorySvc,
+) -> CampaignImportResponse:
+    """Atomically restores a portable campaign bundle into a player's cloud save slot."""
+    return await service.import_campaign_state(player_id=player_id, payload=payload)
 
 
 @router.delete(

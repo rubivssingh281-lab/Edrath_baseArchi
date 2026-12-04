@@ -120,6 +120,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Telemetry|HTTP")
     bool DispatchTelemetryBatchAsync();
 
+    /** Serializes queued telemetry events safely to disk (Saved/Telemetry/) during shutdown. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Telemetry")
+    FString FlushTelemetrySpoolToDisk(const FString& OptionalFilePath = TEXT(""));
+
     /** Clears all queued telemetry events. */
     UFUNCTION(BlueprintCallable, Category="Edrath|Telemetry")
     void ClearQueue();

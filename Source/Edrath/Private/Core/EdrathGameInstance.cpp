@@ -1,6 +1,7 @@
 #include "Core/EdrathGameInstance.h"
 #include "Core/EdrathScalabilitySubsystem.h"
 #include "Core/EdrathHardwareOptimizationSubsystem.h"
+#include "Core/EdrathTelemetrySubsystem.h"
 
 void UEdrathGameInstance::Init()
 {
@@ -28,6 +29,20 @@ void UEdrathGameInstance::Init()
 
 void UEdrathGameInstance::Shutdown()
 {
+    if (bFlushTelemetrySpoolOnShutdown)
+    {
+        if (UEdrathTelemetrySubsystem* Telemetry = GetSubsystem<UEdrathTelemetrySubsystem>())
+        {
+            if (Telemetry->GetQueuedEventCount() > 0)
+            {
+                const FString SpoolPath = Telemetry->FlushTelemetrySpoolToDisk();
+                if (!SpoolPath.IsEmpty())
+                {
+                    UE_LOG(LogTemp, Log, TEXT("Edrath GameInstance: Flushed queued telemetry spool to %s"), *SpoolPath);
+                }
+            }
+        }
+    }
     Super::Shutdown();
 }
 

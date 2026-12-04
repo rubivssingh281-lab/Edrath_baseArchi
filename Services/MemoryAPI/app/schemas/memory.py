@@ -274,3 +274,77 @@ class PlayerWipeResponse(BaseModel):
     deleted_player_details: int
     deleted_temporal_edges: int
     deleted_telemetry_events: int
+
+
+class CampaignCharacterStateImportItem(BaseModel):
+    """Portable character memory state payload for campaign restore."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+
+    character_id: str = Field(min_length=2, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
+    loyalty: float = Field(default=50.0, ge=0.0, le=100.0)
+    suspicion: float = Field(default=10.0, ge=0.0, le=100.0)
+    emotional_stance: str = Field(default="Neutral", min_length=1, max_length=48)
+    rolling_summary: str = Field(default="", max_length=4000)
+
+
+class CampaignDialogueTurnImportItem(BaseModel):
+    """Portable chronological dialogue turn payload for campaign restore."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+
+    character_id: str = Field(min_length=2, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
+    speaker: str = Field(min_length=1, max_length=64)
+    utterance: str = Field(min_length=1, max_length=4000)
+    loyalty_delta: float = Field(default=0.0, ge=-100.0, le=100.0)
+    suspicion_delta: float = Field(default=0.0, ge=-100.0, le=100.0)
+
+
+class CampaignTemporalEdgeImportItem(BaseModel):
+    """Portable bi-temporal knowledge graph edge payload for campaign restore."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+
+    subject: str = Field(min_length=2, max_length=96, pattern=r"^[A-Za-z0-9_.:-]+$")
+    predicate: str = Field(min_length=2, max_length=96, pattern=r"^[A-Za-z0-9_.:-]+$")
+    object_value: str = Field(min_length=1, max_length=256)
+    fact_summary: str = Field(min_length=1, max_length=2000)
+    timeline_state: str = Field(default="PresentTimeline", min_length=2, max_length=48)
+    valid_from_chapter: int = Field(default=1, ge=1, le=1000)
+    valid_to_chapter: int | None = Field(default=None, ge=1, le=1000)
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+
+
+class CampaignImportRequest(BaseModel):
+    """Transactional portable campaign import payload scoped to a single player_id."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+
+    replace_existing: bool = True
+    character_states: list[CampaignCharacterStateImportItem] = Field(
+        default_factory=list, max_length=64
+    )
+    dialogue_turns: list[CampaignDialogueTurnImportItem] = Field(
+        default_factory=list, max_length=2000
+    )
+    world_facts: list[WorldFactUpsertRequest] = Field(default_factory=list, max_length=500)
+    player_details: list[PlayerDetailUpsertRequest] = Field(
+        default_factory=list, max_length=500
+    )
+    temporal_graph_edges: list[CampaignTemporalEdgeImportItem] = Field(
+        default_factory=list, max_length=500
+    )
+
+
+class CampaignImportResponse(BaseModel):
+    """Confirmation summary after restoring a portable campaign bundle."""
+
+    model_config = ConfigDict(strict=True)
+
+    player_id: str
+    replaced_existing: bool
+    imported_character_states: int
+    imported_dialogue_turns: int
+    imported_world_facts: int
+    imported_player_details: int
+    imported_temporal_edges: int

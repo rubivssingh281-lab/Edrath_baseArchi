@@ -63,3 +63,35 @@ bool ATombSarcophagusActor::DisturbTomb(AActor* DisturbingActor)
     OnTombDisturbed.Broadcast(LivingNpcId);
     return true;
 }
+
+bool ATombSarcophagusActor::CanInteract_Implementation(AActor* Interactor) const
+{
+    return Interactor != nullptr && !bHasBeenDisturbed && LivingNpcId.IsValid();
+}
+
+FText ATombSarcophagusActor::GetInteractionPrompt_Implementation(AActor* Interactor) const
+{
+    if (bHasBeenDisturbed)
+    {
+        return NSLOCTEXT("Edrath", "TombDisturbedPrompt", "Tomb Memory Disturbed");
+    }
+    if (!LivingNpcId.IsValid())
+    {
+        return NSLOCTEXT("Edrath", "TombUnboundPrompt", "Unbound Ashen Sarcophagus");
+    }
+    return NSLOCTEXT("Edrath", "TombInteractPrompt", "[E] Disturb Empty Tomb");
+}
+
+FText ATombSarcophagusActor::GetInteractionTargetName_Implementation() const
+{
+    return NSLOCTEXT("Edrath", "TombTargetName", "Ashen Empty Tomb");
+}
+
+bool ATombSarcophagusActor::ExecuteInteraction_Implementation(AActor* Interactor)
+{
+    if (!CanInteract_Implementation(Interactor))
+    {
+        return false;
+    }
+    return DisturbTomb(Interactor);
+}

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Core/EdrathTypes.h"
+#include "Core/EdrathInteractableInterface.h"
 #include "MemoryFruitTreeActor.generated.h"
 
 class AActor;
@@ -12,7 +13,7 @@ class ULevelStreamingDynamic;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnMemoryFruitHarvested, EKaelLifeEchoArchetype, EchoArchetype, AActor*, MemoryArea);
 
 UCLASS()
-class EDRATH_API AMemoryFruitTreeActor : public AActor
+class EDRATH_API AMemoryFruitTreeActor : public AActor, public IEdrathInteractableInterface
 {
     GENERATED_BODY()
 
@@ -51,6 +52,11 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Edrath|Hollowgreen")
     EKaelLifeEchoArchetype GetMemoryEchoArchetype() const { return MemoryEchoArchetype; }
+
+    virtual bool CanInteract_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionPrompt_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionTargetName_Implementation() const override;
+    virtual bool ExecuteInteraction_Implementation(AActor* Interactor) override;
 
 private:
     UPROPERTY()

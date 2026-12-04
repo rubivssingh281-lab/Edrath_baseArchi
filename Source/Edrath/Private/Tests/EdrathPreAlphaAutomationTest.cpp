@@ -68,7 +68,10 @@
 #include "Narrative/EdrathMemoryBridgeSubsystem.h"
 #include "Narrative/MemoryReconstructionAnchor.h"
 #include "Core/EdrathGameModeBase.h"
+#include "Core/EdrathGameInstance.h"
 #include "Core/EdrathNetworkUtils.h"
+#include "HAL/FileManager.h"
+#include "Misc/Paths.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -3917,6 +3920,151 @@ bool FEdrathStoryInteractablesAndHudQuickSaveTest::RunTest(const FString&)
         TestTrue(TEXT("QuickLoadLatestCheckpoint restores saved checkpoint"),
             PC->QuickLoadLatestCheckpoint(QuickSlot));
         SaveSys->DeleteSaveSlot(QuickSlot, 0);
+    }
+
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathWorldInteractablesAndCloudPortabilityTest,
+    "Edrath.PreAlpha.WorldInteractablesAndCloudPortability",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathWorldInteractablesAndCloudPortabilityTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UEdrathGameInstance* GameInstance = NewObject<UEdrathGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->Init();
+
+    AKaelCharacter* Kael = TestWorld->SpawnActor<AKaelCharacter>();
+    AActor* DummyInteractor = TestWorld->SpawnActor<AActor>();
+    ATombSarcophagusActor* Tomb = TestWorld->SpawnActor<ATombSarcophagusActor>();
+    AMemoryFruitTreeActor* FruitTree = TestWorld->SpawnActor<AMemoryFruitTreeActor>();
+    AAct1GorgeBridgeActor* GorgeBridge = TestWorld->SpawnActor<AAct1GorgeBridgeActor>();
+    UEdrathMemoryBridgeSubsystem* MemoryBridge = GameInstance ? GameInstance->GetSubsystem<UEdrathMemoryBridgeSubsystem>() : nullptr;
+    UEdrathNarrativeSubsystem* Narrative = GameInstance ? GameInstance->GetSubsystem<UEdrathNarrativeSubsystem>() : nullptr;
+    UEdrathTelemetrySubsystem* Telemetry = GameInstance ? GameInstance->GetSubsystem<UEdrathTelemetrySubsystem>() : nullptr;
+
+    TestNotNull(TEXT("Kael spawns cleanly"), Kael);
+    TestNotNull(TEXT("TombSarcophagus spawns cleanly"), Tomb);
+    TestNotNull(TEXT("MemoryFruitTree spawns cleanly"), FruitTree);
+    TestNotNull(TEXT("Act1GorgeBridge spawns cleanly"), GorgeBridge);
+    TestNotNull(TEXT("MemoryBridge subsystem available"), MemoryBridge);
+    TestNotNull(TEXT("Narrative subsystem available"), Narrative);
+    TestNotNull(TEXT("Telemetry subsystem available"), Telemetry);
+
+    if (Kael && DummyInteractor && Tomb && FruitTree && GorgeBridge)
+    {
+        // 1. TombSarcophagus requires valid bound NPC before disturbing
+        TestTrue(TEXT("TombSarcophagus implements IEdrathInteractableInterface"),
+            Tomb->GetClass()->ImplementsInterface(UEdrathInteractableInterface::StaticClass()));
+        TestFalse(TEXT("Unbound TombSarcophagus blocks interaction"),
+            IEdrathInteractableInterface::Execute_CanInteract(Tomb, Kael));
+        TestTrue(TEXT("BindLivingNpc associates valid GUID"),
+            Tomb->BindLivingNpc(DummyInteractor, FGuid::NewGuid()));
+        TestTrue(TEXT("Bound TombSarcophagus accepts interaction"),
+            IEdrathInteractableInterface::Execute_CanInteract(Tomb, Kael));
+        TestTrue(TEXT("Executing TombSarcophagus interaction disturbs tomb"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(Tomb, Kael));
+        TestTrue(TEXT("Tomb marks disturbed"), Tomb->HasBeenDisturbed());
+        TestFalse(TEXT("Tomb closes interaction after disturbance"),
+            IEdrathInteractableInterface::Execute_CanInteract(Tomb, Kael));
+
+        // 2. MemoryFruitTree harvests cleanly via scanner contract
+        TestTrue(TEXT("MemoryFruitTree implements IEdrathInteractableInterface"),
+            FruitTree->GetClass()->ImplementsInterface(UEdrathInteractableInterface::StaticClass()));
+        TestTrue(TEXT("MemoryFruitTree accepts initial harvest interaction"),
+            IEdrathInteractableInterface::Execute_CanInteract(FruitTree, Kael));
+        TestTrue(TEXT("Executing MemoryFruitTree harvest succeeds"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(FruitTree, Kael));
+        TestTrue(TEXT("FruitTree marks harvested"), FruitTree->HasBeenHarvested());
+        TestFalse(TEXT("FruitTree blocks duplicate harvest"),
+            IEdrathInteractableInterface::Execute_CanInteract(FruitTree, Kael));
+
+        // 3. Act1GorgeBridge shifts timelines only for actors carrying UBlackClockComponent
+        TestTrue(TEXT("GorgeBridge implements IEdrathInteractableInterface"),
+            GorgeBridge->GetClass()->ImplementsInterface(UEdrathInteractableInterface::StaticClass()));
+        TestFalse(TEXT("Actor without BlackClock cannot shift GorgeBridge"),
+            IEdrathInteractableInterface::Execute_CanInteract(GorgeBridge, DummyInteractor));
+        TestTrue(TEXT("Kael with BlackClock can interact with GorgeBridge"),
+            IEdrathInteractableInterface::Execute_CanInteract(GorgeBridge, Kael));
+        TestFalse(TEXT("GorgeBridge starts shattered/impassable"), GorgeBridge->IsPassable());
+        TestTrue(TEXT("Executing GorgeBridge shifts bridge into RejectedTimeline"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(GorgeBridge, Kael));
+        TestTrue(TEXT("GorgeBridge becomes passable after shift"), GorgeBridge->IsPassable());
+        TestTrue(TEXT("Re-interacting toggles GorgeBridge back to PresentTimeline"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(GorgeBridge, Kael));
+        TestFalse(TEXT("GorgeBridge returns to shattered PresentTimeline"), GorgeBridge->IsPassable());
+    }
+
+    if (MemoryBridge && Narrative)
+    {
+        const FString ExportJson = TEXT(
+            "{\"player_id\":\"stage8_hero\",\"exported_at\":\"2026-12-04T09:00:00Z\","
+            "\"character_states\":[{\"character_id\":\"Ilyra\",\"loyalty\":84.0,\"suspicion\":6.0,"
+            "\"emotional_stance\":\"Devoted\",\"rolling_summary\":\"Oath forged after breaking Veyl crypt loop.\"}],"
+            "\"dialogue_turns\":[{\"id\":1,\"character_id\":\"Ilyra\",\"speaker\":\"Kael\","
+            "\"utterance\":\"We hold our course.\",\"loyalty_delta\":10.0,\"suspicion_delta\":0.0}],"
+            "\"world_facts\":[{\"fact_tag\":\"Story.Act1.LoopBroken\",\"statement\":\"Eighth dawn arrived.\","
+            "\"mutation_version\":2,\"region\":\"Veyl\"}],"
+            "\"player_details\":[{\"detail_key\":\"promised_oath\",\"detail_value\":\"Protect Maevra\",\"category\":\"PlayerVow\"}],"
+            "\"temporal_graph_edges\":["
+            "{\"subject\":\"CryptBell\",\"predicate\":\"BELL_STATE\",\"object_value\":\"Intact\","
+            "\"fact_summary\":\"Bell tolled endlessly in Ch.1.\",\"timeline_state\":\"PresentTimeline\","
+            "\"valid_from_chapter\":1,\"valid_to_chapter\":2,\"confidence\":0.95},"
+            "{\"subject\":\"CryptBell\",\"predicate\":\"BELL_STATE\",\"object_value\":\"Shattered\","
+            "\"fact_summary\":\"Bell shattered in Ch.2.\",\"timeline_state\":\"PresentTimeline\","
+            "\"valid_from_chapter\":2,\"valid_to_chapter\":null,\"confidence\":1.0}],"
+            "\"telemetry_events_count\":4}");
+
+        const int32 RestoredChars = MemoryBridge->RestoreCampaignFromExportJson(ExportJson);
+        TestEqual(TEXT("RestoreCampaignFromExportJson hydrates 1 character context"), RestoredChars, 1);
+
+        FEdrathRestoredMemoryContext CachedIlyra;
+        TestTrue(TEXT("MemoryBridge caches restored Ilyra context"),
+            MemoryBridge->GetCachedCharacterContext(TEXT("Ilyra"), CachedIlyra));
+        TestEqual(TEXT("Active graph edges filter out historical closed interval"),
+            CachedIlyra.ActiveGraphEdges.Num(), 1);
+
+        const FCompanionRelationshipState* NarrativeIlyra = Narrative->GetCompanionStates().Find(TEXT("Ilyra"));
+        TestNotNull(TEXT("NarrativeSubsystem receives restored Ilyra relationship"), NarrativeIlyra);
+        if (NarrativeIlyra)
+        {
+            TestEqual(TEXT("NarrativeSubsystem Loyalty equals exported 84.0"), NarrativeIlyra->Loyalty, 84.0f);
+        }
+
+        const FString SanitizedImport = MemoryBridge->BuildImportRequestJsonFromExport(ExportJson, true);
+        TestTrue(TEXT("BuildImportRequestJsonFromExport includes replace_existing flag"),
+            SanitizedImport.Contains(TEXT("\"replace_existing\":true")));
+        TestFalse(TEXT("BuildImportRequestJsonFromExport strips read-only exported_at"),
+            SanitizedImport.Contains(TEXT("exported_at")));
+        TestFalse(TEXT("BuildImportRequestJsonFromExport strips read-only telemetry_events_count"),
+            SanitizedImport.Contains(TEXT("telemetry_events_count")));
+    }
+
+    if (Telemetry && GameInstance)
+    {
+        Telemetry->ClearQueue();
+        Telemetry->RecordEndingSelection(EEdrathEndingType::FourthTruePath);
+        TestEqual(TEXT("Telemetry queue holds 1 event before spool"), Telemetry->GetQueuedEventCount(), 1);
+
+        const FString TestSpoolPath = FPaths::ProjectSavedDir() / TEXT("Telemetry/Stage8TestSpool.json");
+        const FString SavedPath = Telemetry->FlushTelemetrySpoolToDisk(TestSpoolPath);
+        TestFalse(TEXT("FlushTelemetrySpoolToDisk writes valid spool file"), SavedPath.IsEmpty());
+        TestEqual(TEXT("Telemetry queue empties after spool flush"), Telemetry->GetQueuedEventCount(), 0);
+        IFileManager::Get().Delete(*TestSpoolPath);
+
+        GameInstance->bFlushTelemetrySpoolOnShutdown = false;
+        GameInstance->Shutdown();
     }
 
     TestWorld->DestroyWorld(false);

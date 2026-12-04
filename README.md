@@ -69,6 +69,7 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 27** | **Companion Scanner Interaction, Boss-Act Orchestration & Acts 2–6 World Manifests** | `AEdrathCompanionCharacter`, `AFirstArchivistBossCharacter`, `Act2`–`Act6` Directors, `L_Campaign_Acts2_6_Manifest.json` | `FEdrathCompanionInteractAndCampaignActsTest` |
 | **Phase 28** | **Prometheus RED Metrics, Embedding Cache Telemetry & Versioned Readiness** | `Services/MemoryAPI/app/core/metrics.py`, `app/main.py` (`/metrics`, `/readyz`) | `tests/test_observability.py` (`13 passed`), PR Code Review & Merge |
 | **Phase 29** | **Story/Quest Scanner Parity, HUD Cloud Dialogue/QuickSave UX & Campaign Export/Wipe APIs** | `ADyingSoldierActor`, `APriestCorpseActor`, `AWeddingAltarActor`, `AVillageVotingShrineActor`, `ALastHonestKingMonumentActor`, `AEdrathHUD`, `AEdrathPlayerController`, `GET /export`, `DELETE /{player_id}` | `test_campaign_export_and_atomic_slot_wipe` (`14 passed`), `FEdrathStoryInteractablesAndHudQuickSaveTest` |
+| **Phase 30** | **Remaining Regional Interactables, Campaign Import/Epoch Race Guard & Cloud Portability Bridge** | `ATombSarcophagusActor`, `AMemoryFruitTreeActor`, `AAct1GorgeBridgeActor`, `PlayerSlotEpoch`, `POST /import`, `UEdrathMemoryBridgeSubsystem`, `UEdrathGameInstance` | `test_campaign_import_roundtrip_and_wipe_epoch_race_guard` (`15 passed`), `FEdrathWorldInteractablesAndCloudPortabilityTest` |
 
 ---
 
@@ -1949,3 +1950,17 @@ Completed 100% `IEdrathInteractableInterface` coverage across Act 1 story & side
 | **2** | `feat(ui): wire HUD cloud-dialogue launcher, modal overlay dismiss, and QuickSave controller flow` | `AEdrathHUD` (`OpenCompanionDialogueFromCloud`, `DismissAllOverlays`, `SyncModalInputMode`), `AEdrathPlayerController` (`QuickSaveAndSyncCloud`, `QuickLoadLatestCheckpoint`, `DismissActiveOverlays`) |
 | **3** | `feat(memory-api): add campaign export and transactional save-slot wipe endpoints` | `GET /api/v1/memory/{player_id}/export`, `DELETE /api/v1/memory/{player_id}`, `CampaignExportResponse`, `PlayerWipeResponse`, `test_campaign_export_and_atomic_slot_wipe` (`14 passed`) |
 | **4** | `test(e2e-docs): add Stage 7 automation tests and update CHANGELOG/README docs` | `FEdrathStoryInteractablesAndHudQuickSaveTest`, `CHANGELOG.md` (`[0.23.0]`), `README.md`, `Services/MemoryAPI/README.md` |
+
+---
+
+## 19. Stage 8 — Regional World Interactables, Campaign Import & Wipe-Epoch Race Guard, UE5 Portability Bridge & Shutdown Telemetry Spooling (PR Workflow)
+
+Completed full regional interactable parity (`ATombSarcophagusActor`, `AMemoryFruitTreeActor`, `AAct1GorgeBridgeActor`), transactional campaign restore (`POST /api/v1/memory/{player_id}/import`) with SQL-backed wipe-epoch fencing (`PlayerSlotEpoch`) for background extractors, UE5 cloud portability bridges, and shutdown telemetry spooling across **5 sequential commits** on `feature/stage8-world-cloud-import-lifecycle`, code-reviewed and merged via Pull Request into `main`:
+
+| Commit # | Conventional Commit Scope | Deliverables |
+| :---: | :--- | :--- |
+| **1** | `feat(interactables): add IEdrathInteractableInterface to TombSarcophagus, MemoryFruitTree, and GorgeBridge actors` | `ATombSarcophagusActor`, `AMemoryFruitTreeActor`, `AAct1GorgeBridgeActor` (`EndPlay` overlap cleanup + `UBlackClockComponent` check) |
+| **2** | `feat(memory-api): add campaign import endpoint and SQL wipe-epoch background task guard` | `POST /api/v1/memory/{player_id}/import`, `PlayerSlotEpoch`, `run_background_turn_extraction` cancellation guard, `test_campaign_import_roundtrip_and_wipe_epoch_race_guard` (`15 passed`) |
+| **3** | `feat(memory-bridge): add campaign export/import/wipe HTTP bridges, offline restore, and GameInstance telemetry spooling` | `UEdrathMemoryBridgeSubsystem` (`ExportCampaignMemoryAsync`, `ImportCampaignMemoryJsonAsync`, `WipeCloudSaveSlotAsync`, `RestoreCampaignFromExportJson`, `BuildImportRequestJsonFromExport`), `UEdrathGameInstance::Shutdown` |
+| **4** | `test(e2e): add Stage 8 world interactables, cloud portability restore, and telemetry spool tests` | `FEdrathWorldInteractablesAndCloudPortabilityTest` (`49` unique UE automation suites) |
+| **5** | `docs(stage8): update CHANGELOG, README & MemoryAPI import docs` | `CHANGELOG.md` (`[0.24.0]`), `README.md`, `Services/MemoryAPI/README.md` |

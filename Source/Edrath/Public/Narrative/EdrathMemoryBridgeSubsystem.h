@@ -184,6 +184,8 @@ struct FEdrathRestoredMemoryContext
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnMemoryContextRestoredSignature, FName, CharacterId, bool, bSuccess, const FEdrathRestoredMemoryContext&, Context);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnMemorySyncCompletedSignature, bool, bSuccess, int32, HttpStatusCode, const FString&, OperationName);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnHybridMemoryQueriedSignature, const FString&, QueryText, bool, bSuccess, const TArray<FEdrathHybridMemoryHit>&, Hits);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCampaignExportReceivedSignature, bool, bSuccess, const FString&, ExportJson);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCloudSaveWipedSignature, bool, bSuccess, int32, HttpStatusCode);
 
 /**
  * UEdrathMemoryBridgeSubsystem
@@ -255,6 +257,26 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Sync")
     bool SyncSaveSnapshotJsonAsync(const FString& SnapshotJson);
 
+    /** Requests a complete portable campaign export JSON bundle via GET /api/v1/memory/{player_id}/export. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Portability")
+    bool ExportCampaignMemoryAsync(bool bIncludeHistorical = true, int32 MaxTurns = 500);
+
+    /** Uploads an exported or import-formatted campaign JSON bundle via POST /api/v1/memory/{player_id}/import. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Portability")
+    bool ImportCampaignMemoryJsonAsync(const FString& CampaignJson, bool bReplaceExisting = true);
+
+    /** Atomically wipes all cloud memory tables & telemetry via DELETE /api/v1/memory/{player_id}. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Portability")
+    bool WipeCloudSaveSlotAsync();
+
+    /** Converts a GET /export payload into strict CampaignImportRequest JSON (stripping read-only timestamps/IDs). */
+    UFUNCTION(BlueprintPure, Category="Edrath|MemoryAPI|Portability")
+    FString BuildImportRequestJsonFromExport(const FString& ExportJson, bool bReplaceExisting = true) const;
+
+    /** Hydrates NarrativeSubsystem & local cache offline directly from an exported campaign JSON bundle. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Portability")
+    int32 RestoreCampaignFromExportJson(const FString& ExportJson);
+
     /** Builds deterministic strict JSON payload matching FastAPI DialogueTurnCreateRequest. */
     UFUNCTION(BlueprintPure, Category="Edrath|MemoryAPI|Serialization")
     FString BuildTurnRequestJson(
@@ -319,8 +341,20 @@ public:
     UPROPERTY(BlueprintAssignable, Category="Edrath|MemoryAPI|Graph")
     FOnHybridMemoryQueriedSignature OnHybridMemoryQueried;
 
+    UPROPERTY(BlueprintAssignable, Category="Edrath|MemoryAPI|Portability")
+    FOnCampaignExportReceivedSignature OnCampaignExportReceived;
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|MemoryAPI|Portability")
+    FOnCloudSaveWipedSignature OnCloudSaveWiped;
+
 private:
     TSharedRef<IHttpRequest, ESPMode::ThreadSafe> CreateAuthenticatedRequest(const FString& Verb, const FString& RoutePath) const;
+    bool DispatchSyncOperationRequest(
+        const FString& Verb,
+        const FString& RoutePath,
+        const FString& BodyJson,
+        const FString& OperationName,
+        const FString& IdempotencyKey = TEXT(""));
     static FString RegionToString(EEdrathRegion Region);
 
     UPROPERTY()
