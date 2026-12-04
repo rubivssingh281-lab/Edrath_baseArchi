@@ -34,8 +34,9 @@ docker compose up --build -d
 | `POST` | `/{player_id}/session-token` | Issue HMAC-SHA256 `X-Player-Token` scoped strictly to `{player_id}` |
 | `GET` | `/{player_id}/context/{character_id}` | Fetch cross-session restoration packet (relationship, summary, turns, facts, graph edges) |
 | `GET` | `/{player_id}/export` | Export portable campaign memory bundle (states, turns, facts, details, edges, telemetry count) |
+| `POST` | `/{player_id}/import` | Atomically import/restore a portable campaign memory bundle (`replace_existing` supported) |
 | `DELETE` | `/{player_id}/characters/{character_id}` | Reset episodic turns & relationship state for a character |
-| `DELETE` | `/{player_id}` | Atomically wipe an entire save slot across all 6 memory and telemetry tables |
+| `DELETE` | `/{player_id}` | Atomically wipe an entire save slot across all 6 tables & advance `PlayerSlotEpoch` to fence stale background tasks |
 
 ## Telemetry Endpoints (`/api/v1/telemetry`)
 

@@ -10,6 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.24.0] - 2026-12-04
+
+### Added & Integrated (Phase 30 Complete World Interactables, Portable Cloud Import, Wipe-Epoch Concurrency Guard & Shutdown Telemetry Spooling)
+- **Final World Scanner Interactables (`Phase 30`)**:
+  - Implemented `IEdrathInteractableInterface` across `ATombSarcophagusActor` (Ashen Expanse), `AMemoryFruitTreeActor` (Act 3 Hollowgreen), and `AAct1GorgeBridgeActor` (Act 1 Zone 2 Black Clock bridge with `EndPlay` overlap cleanup).
+- **Campaign Restore API & Async Race Guard (`Services/MemoryAPI/`)**:
+  - Added `POST /api/v1/memory/{player_id}/import` (`CampaignImportRequest`, `CampaignImportResponse`) preserving historical bi-temporal intervals and preventing loyalty double-counting on full save-slot portability (`tests/test_memory_api.py`, `15 passed`).
+  - Added SQL-backed `PlayerSlotEpoch` tracking (`player_slot_epochs`) so in-flight `BackgroundTasks` turn extractors captured before `DELETE /api/v1/memory/{player_id}` abort cleanly without writing orphaned `TemporalMemoryEdge` rows after a wipe.
+- **UE5 Cloud Portability Client & Graceful Telemetry Spooling**:
+  - Added `UEdrathMemoryBridgeSubsystem::ExportCampaignMemoryAsync`, `ImportCampaignMemoryJsonAsync`, `WipeCloudSaveSlotAsync`, strict `BuildImportRequestJsonFromExport` (stripping read-only fields), and offline `RestoreCampaignFromExportJson` (hydrating `CachedCharacterContexts` + `UEdrathNarrativeSubsystem`) alongside shared HTTP/JSON helpers.
+  - Added `UEdrathTelemetrySubsystem::FlushTelemetrySpoolToDisk` invoked during `UEdrathGameInstance::Shutdown` when queued events remain.
+- **Verification**:
+  - Added `FEdrathWorldInteractablesAndCloudPortabilityTest` (`Edrath.PreAlpha.WorldInteractablesAndCloudPortability`), bringing unique UE Automation suites to 49 with zero integrity errors.
+
 ## [0.23.0] - 2026-12-03
 
 ### Added & Integrated (Phase 29 Complete Story Interactables, HUD Dialogue/QuickSave UX & Campaign Export/Wipe APIs)
