@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "BlackClock/PossibilityShiftActor.h"
 #include "Engine/HitResult.h"
+#include "Core/EdrathInteractableInterface.h"
 #include "Act1GorgeBridgeActor.generated.h"
 
 class UBoxComponent;
@@ -17,7 +18,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnGorgeBridgeTimelineShiftedSignat
  * allowing Kael to cross into the settlement.
  */
 UCLASS()
-class EDRATH_API AAct1GorgeBridgeActor : public APossibilityShiftActor
+class EDRATH_API AAct1GorgeBridgeActor : public APossibilityShiftActor, public IEdrathInteractableInterface
 {
     GENERATED_BODY()
 
@@ -25,6 +26,7 @@ public:
     AAct1GorgeBridgeActor();
 
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void ApplyTimelineState(ETimelineState NewState) override;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Edrath|Components")
@@ -44,6 +46,11 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Edrath|Bridge")
     void BindToDirector(AAct1PreAlphaSliceDirector* InDirector);
+
+    virtual bool CanInteract_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionPrompt_Implementation(AActor* Interactor) const override;
+    virtual FText GetInteractionTargetName_Implementation() const override;
+    virtual bool ExecuteInteraction_Implementation(AActor* Interactor) override;
 
 protected:
     UFUNCTION()

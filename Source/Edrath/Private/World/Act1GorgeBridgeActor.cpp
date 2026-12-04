@@ -1,5 +1,6 @@
 #include "World/Act1GorgeBridgeActor.h"
 #include "World/Act1PreAlphaSliceDirector.h"
+#include "BlackClock/BlackClockComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -75,7 +76,59 @@ void AAct1GorgeBridgeActor::HandleProximityEndOverlap(
     }
 }
 
+void AAct1GorgeBridgeActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (ProximityTrigger)
+    {
+        ProximityTrigger->OnComponentBeginOverlap.RemoveDynamic(this, &AAct1GorgeBridgeActor::HandleProximityBeginOverlap);
+        ProximityTrigger->OnComponentEndOverlap.RemoveDynamic(this, &AAct1GorgeBridgeActor::HandleProximityEndOverlap);
+    }
+    Super::EndPlay(EndPlayReason);
+}
+
 void AAct1GorgeBridgeActor::BindToDirector(AAct1PreAlphaSliceDirector* InDirector)
 {
     BoundDirector = InDirector;
+}
+
+bool AAct1GorgeBridgeActor::CanInteract_Implementation(AActor* Interactor) const
+{
+    return Interactor != nullptr && Interactor->FindComponentByClass<UBlackClockComponent>() != nullptr;
+}
+
+FText AAct1GorgeBridgeActor::GetInteractionPrompt_Implementation(AActor* Interactor) const
+{
+    if (!CanInteract_Implementation(Interactor))
+    {
+        return NSLOCTEXT("Edrath", "BridgeNeedsClockPrompt", "Requires Black Clock Resonance");
+    }
+    return IsPassable()
+        ? NSLOCTEXT("Edrath", "BridgeReturnPresentPrompt", "[E] Collapse Bridge to Present Timeline")
+        : NSLOCTEXT("Edrath", "BridgeShiftRejectedPrompt", "[E] Restore Gorge Bridge (Black Clock)");
+}
+
+FText AAct1GorgeBridgeActor::GetInteractionTargetName_Implementation() const
+{
+    return NSLOCTEXT("Edrath", "BridgeTargetName", "Shattered Gorge Bridge");
+}
+
+bool AAct1GorgeBridgeActor::ExecuteInteraction_Implementation(AActor* Interactor)
+{
+    if (!CanInteract_Implementation(Interactor))
+    {
+        return false;
+    }
+
+    UBlackClockComponent* BlackClock = Interactor->FindComponentByClass<UBlackClockComponent>();
+    if (!BlackClock || !BlackClock->TogglePossibilityShift(EEdrathRegion::Veyl))
+    {
+        return false;
+    }
+
+    const ETimelineState TargetState = BlackClock->GetActiveTimelineState();
+    if (GetCurrentActorTimelineState() != TargetState)
+    {
+        ApplyTimelineState(TargetState);
+    }
+    return true;
 }
