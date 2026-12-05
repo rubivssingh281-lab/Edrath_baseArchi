@@ -44,6 +44,24 @@ jobs:
             ! grep -q $'\r' "$file"
           done < <(find Source Shaders Config -type f -print0)
 
+      - name: Validate unique UE automation test suites and MemoryAPI hygiene
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -c '
+          import pathlib, re
+          from collections import Counter
+          test_files = sorted(pathlib.Path("Source/Edrath/Private/Tests").rglob("*.cpp"))
+          tests_text = "\n".join(p.read_text(encoding="utf-8") for p in test_files)
+          names = re.findall(r"IMPLEMENT_SIMPLE_AUTOMATION_TEST\(\s*([A-Za-z0-9_]+)", tests_text)
+          duplicates = sorted(name for name, count in Counter(names).items() if count > 1)
+          assert names, "No UE Automation Test suites found."
+          assert not duplicates, f"Duplicate UE tests: {duplicates}"
+          print(f"Verified {len(names)} unique UE Automation Test suites.")
+          '
+          test -f Services/MemoryAPI/app/main.py
+          ! find Services/MemoryAPI -name '*.db*' | grep -q .
+
       - name: Validate Git LFS tracking rules
         shell: bash
         run: |

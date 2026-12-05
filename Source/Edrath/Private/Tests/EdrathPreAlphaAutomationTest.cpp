@@ -70,7 +70,9 @@
 #include "Core/EdrathGameModeBase.h"
 #include "Core/EdrathGameInstance.h"
 #include "Core/EdrathNetworkUtils.h"
+#include "World/TimeLoopSettlementManager.h"
 #include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
@@ -4067,6 +4069,117 @@ bool FEdrathWorldInteractablesAndCloudPortabilityTest::RunTest(const FString&)
         GameInstance->Shutdown();
     }
 
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathTelemetryReplayTickDormancyAndSummaryTest,
+    "Edrath.PreAlpha.TelemetryReplayTickDormancyAndSummary",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathTelemetryReplayTickDormancyAndSummaryTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UEdrathGameInstance* GameInstance = NewObject<UEdrathGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->bReplayTelemetrySpoolsOnInit = false;
+    GameInstance->Init();
+    TestWorld->BeginPlay();
+
+    // 1. BattlefieldWraithCharacter tick dormancy lifecycle
+    ABattlefieldWraithCharacter* Wraith = TestWorld->SpawnActor<ABattlefieldWraithCharacter>();
+    AActor* Attacker = TestWorld->SpawnActor<AActor>();
+    TestNotNull(TEXT("BattlefieldWraith spawns cleanly"), Wraith);
+    TestNotNull(TEXT("EchoStrike attacker spawns cleanly"), Attacker);
+    if (Wraith && Attacker)
+    {
+        TestFalse(TEXT("Idle wraith starts tick-dormant"), Wraith->IsActorTickEnabled());
+        TestTrue(TEXT("EchoStrike staggers wraith cleanly"),
+            Wraith->TakeEchoStrikeDamage(10.0f, Attacker, 1.0f));
+        TestTrue(TEXT("Staggered wraith enables Tick"), Wraith->IsActorTickEnabled());
+
+        // Defeat and fast-forward dissolve past completion
+        TestTrue(TEXT("Lethal EchoStrike defeats wraith cleanly"),
+            Wraith->TakeEchoStrikeDamage(100.0f, Attacker, 1.0f));
+        TestTrue(TEXT("Defeated wraith stays ticking while dissolving"), Wraith->IsActorTickEnabled());
+        Wraith->Tick(2.0f);
+        TestFalse(TEXT("Completed wraith dissolve returns actor to tick dormancy"), Wraith->IsActorTickEnabled());
+    }
+
+    // 2. KaelHouseInteriorActor lifecycle & clean EndPlay
+    AKaelHouseInteriorActor* House = TestWorld->SpawnActor<AKaelHouseInteriorActor>();
+    TestNotNull(TEXT("KaelHouseInterior spawns cleanly"), House);
+    if (House)
+    {
+        House->Destroy();
+    }
+
+    // 3. TimeLoopSettlementManager remaining loop days math
+    ATimeLoopSettlementManager* LoopMgr = TestWorld->SpawnActor<ATimeLoopSettlementManager>();
+    TestNotNull(TEXT("TimeLoopSettlementManager spawns cleanly"), LoopMgr);
+    if (LoopMgr)
+    {
+        TestEqual(TEXT("Settlement starts on Day 1"), LoopMgr->GetCurrentSettlementDay(), 1);
+        TestEqual(TEXT("Remaining loop days starts at 6"), LoopMgr->GetRemainingLoopDays(), 6);
+        LoopMgr->AdvanceSettlementDay();
+        TestEqual(TEXT("Remaining loop days decrements after AdvanceSettlementDay"),
+            LoopMgr->GetRemainingLoopDays(), 5);
+        LoopMgr->BreakSettlementLoop();
+        TestEqual(TEXT("Remaining loop days drops to 0 when loop broken"),
+            LoopMgr->GetRemainingLoopDays(), 0);
+    }
+
+    // 4. MemoryBridge summary parser
+    UEdrathMemoryBridgeSubsystem* MemoryBridge = GameInstance->GetSubsystem<UEdrathMemoryBridgeSubsystem>();
+    TestNotNull(TEXT("MemoryBridge subsystem is available"), MemoryBridge);
+    if (MemoryBridge)
+    {
+        const FString SummaryJson = TEXT(
+            "{\"player_id\":\"stage9_hero\",\"character_states_count\":2,\"dialogue_turns_count\":18,"
+            "\"world_facts_count\":5,\"player_details_count\":3,\"active_graph_edges_count\":4,"
+            "\"historical_graph_edges_count\":2,\"telemetry_events_count\":9,\"wipe_epoch\":1}");
+        FEdrathPlayerMemorySummary ParsedSummary;
+        TestTrue(TEXT("ParsePlayerMemorySummaryJson parses valid payload"),
+            MemoryBridge->ParsePlayerMemorySummaryJson(SummaryJson, ParsedSummary));
+        TestEqual(TEXT("Summary CharacterStatesCount == 2"), ParsedSummary.CharacterStatesCount, 2);
+        TestEqual(TEXT("Summary DialogueTurnsCount == 18"), ParsedSummary.DialogueTurnsCount, 18);
+        TestEqual(TEXT("Summary ActiveGraphEdgesCount == 4"), ParsedSummary.ActiveGraphEdgesCount, 4);
+        TestEqual(TEXT("Summary HistoricalGraphEdgesCount == 2"), ParsedSummary.HistoricalGraphEdgesCount, 2);
+        TestEqual(TEXT("Summary WipeEpoch == 1"), ParsedSummary.WipeEpoch, 1);
+    }
+
+    // 5. Telemetry spool replay quarantines malformed JSON cleanly
+    UEdrathTelemetrySubsystem* Telemetry = GameInstance->GetSubsystem<UEdrathTelemetrySubsystem>();
+    TestNotNull(TEXT("Telemetry subsystem is available"), Telemetry);
+    if (Telemetry)
+    {
+        const FString TempSpoolDir = FPaths::ProjectSavedDir() / TEXT("Telemetry") /
+            FString::Printf(TEXT("Stage9ReplayTest_%s"), *FGuid::NewGuid().ToString(EGuidFormats::Digits));
+        IFileManager::Get().MakeDirectory(*TempSpoolDir, true);
+        const FString CorruptFile = TempSpoolDir / TEXT("MalformedSpool.json");
+        const FString QuarantinedFile = CorruptFile + TEXT(".corrupt");
+        TestTrue(TEXT("Malformed spool fixture is written"),
+            FFileHelper::SaveStringToFile(TEXT("{not_valid_json"), *CorruptFile));
+
+        const int32 Replayed = Telemetry->ReplayPendingTelemetrySpoolsAsync(TempSpoolDir);
+        TestEqual(TEXT("Corrupt spool file is not dispatched over HTTP"), Replayed, 0);
+        TestFalse(TEXT("Malformed spool is removed from active .json queue"),
+            IFileManager::Get().FileExists(*CorruptFile));
+        TestTrue(TEXT("Malformed spool is atomically quarantined as .corrupt"),
+            IFileManager::Get().FileExists(*QuarantinedFile));
+        IFileManager::Get().DeleteDirectory(*TempSpoolDir, false, true);
+    }
+
+    GameInstance->bFlushTelemetrySpoolOnShutdown = false;
+    GameInstance->Shutdown();
     TestWorld->DestroyWorld(false);
     return !HasAnyErrors();
 }
