@@ -72,6 +72,24 @@ void AKaelHouseInteriorActor::BeginPlay()
     }
 }
 
+void AKaelHouseInteriorActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (InteriorBoundsTrigger)
+    {
+        InteriorBoundsTrigger->OnComponentBeginOverlap.RemoveDynamic(this, &AKaelHouseInteriorActor::HandleInteriorBeginOverlap);
+        InteriorBoundsTrigger->OnComponentEndOverlap.RemoveDynamic(this, &AKaelHouseInteriorActor::HandleInteriorEndOverlap);
+    }
+    if (HandwritingClue)
+    {
+        HandwritingClue->OnForensicClueInspected.RemoveDynamic(this, &AKaelHouseInteriorActor::HandleClueInspected);
+    }
+    if (ScratchedPortraitClue)
+    {
+        ScratchedPortraitClue->OnForensicClueInspected.RemoveDynamic(this, &AKaelHouseInteriorActor::HandleClueInspected);
+    }
+    Super::EndPlay(EndPlayReason);
+}
+
 void AKaelHouseInteriorActor::SetInteriorMode(bool bInside)
 {
     bIsPlayerInside = bInside;

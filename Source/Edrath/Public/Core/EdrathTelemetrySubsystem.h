@@ -124,6 +124,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Telemetry")
     FString FlushTelemetrySpoolToDisk(const FString& OptionalFilePath = TEXT(""));
 
+    /** Scans Saved/Telemetry/ on startup, atomically claims valid spools, and replays HTTP batches. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Telemetry|HTTP")
+    int32 ReplayPendingTelemetrySpoolsAsync(const FString& OptionalSpoolDir = TEXT(""));
+
     /** Clears all queued telemetry events. */
     UFUNCTION(BlueprintCallable, Category="Edrath|Telemetry")
     void ClearQueue();

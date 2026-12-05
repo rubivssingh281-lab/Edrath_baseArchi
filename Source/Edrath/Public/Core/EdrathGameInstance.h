@@ -18,4 +18,7 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Telemetry")
     bool bFlushTelemetrySpoolOnShutdown = true;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Telemetry")
+    bool bReplayTelemetrySpoolsOnInit = true;
 };

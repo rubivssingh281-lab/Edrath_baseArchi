@@ -25,6 +25,18 @@ void UEdrathGameInstance::Init()
                TEXT("Edrath GameInstance: GPU=%s, VRAM Ceiling=%d MB, Cores=%d"),
                *Profile.GPUAdapterName, HWOpt->GetVRAMCeilingMB(), Profile.LogicalCores);
     }
+
+    if (bReplayTelemetrySpoolsOnInit)
+    {
+        if (UEdrathTelemetrySubsystem* Telemetry = GetSubsystem<UEdrathTelemetrySubsystem>())
+        {
+            const int32 Replayed = Telemetry->ReplayPendingTelemetrySpoolsAsync();
+            if (Replayed > 0)
+            {
+                UE_LOG(LogTemp, Log, TEXT("Edrath GameInstance: Replaying %d spooled telemetry batch(es)."), Replayed);
+            }
+        }
+    }
 }
 
 void UEdrathGameInstance::Shutdown()

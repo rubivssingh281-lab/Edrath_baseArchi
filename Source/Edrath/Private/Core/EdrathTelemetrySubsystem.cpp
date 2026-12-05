@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Narrative/EdrathNarrativeSubsystem.h"
+#include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
@@ -249,6 +250,112 @@ FString UEdrathTelemetrySubsystem::FlushTelemetrySpoolToDisk(const FString& Opti
 
     RecordBreadcrumb(TEXT("Telemetry"), FString::Printf(TEXT("Spool saved to %s"), *TargetPath));
     return TargetPath;
+}
+
+int32 UEdrathTelemetrySubsystem::ReplayPendingTelemetrySpoolsAsync(const FString& OptionalSpoolDir)
+{
+    if (!IsTelemetryUrlSafe(TelemetryBaseUrl) || ActivePlayerId.IsEmpty())
+    {
+        return 0;
+    }
+
+    const FString SpoolDir = OptionalSpoolDir.IsEmpty()
+        ? (FPaths::ProjectSavedDir() / TEXT("Telemetry"))
+        : OptionalSpoolDir;
+    IFileManager& FileManager = IFileManager::Get();
+    if (!FileManager.DirectoryExists(*SpoolDir))
+    {
+        return 0;
+    }
+
+    TArray<FString> SpoolFiles;
+    FileManager.FindFiles(SpoolFiles, *(SpoolDir / TEXT("*.json")), true, false);
+    if (SpoolFiles.IsEmpty())
+    {
+        return 0;
+    }
+
+    SpoolFiles.Sort();
+    constexpr int32 MaxSpoolsPerBoot = 16;
+    const FString Route = FString::Printf(TEXT("/api/v1/telemetry/%s/batches"), *ActivePlayerId);
+    int32 DispatchedCount = 0;
+
+    for (const FString& FileName : SpoolFiles)
+    {
+        if (DispatchedCount >= MaxSpoolsPerBoot)
+        {
+            break;
+        }
+
+        const FString OriginalPath = SpoolDir / FileName;
+        const FString ClaimedPath = OriginalPath + TEXT(".uploading");
+        if (!FileManager.Move(*ClaimedPath, *OriginalPath, false, true))
+        {
+            continue;
+        }
+
+        FString PayloadJson;
+        TSharedPtr<FJsonObject> ParsedRoot;
+        const TArray<TSharedPtr<FJsonValue>>* EventsArr = nullptr;
+        const bool bLoaded = FFileHelper::LoadFileToString(PayloadJson, *ClaimedPath);
+        const bool bValidJson = bLoaded &&
+            FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(PayloadJson), ParsedRoot) &&
+            ParsedRoot.IsValid() &&
+            ParsedRoot->TryGetArrayField(TEXT("events"), EventsArr) &&
+            EventsArr &&
+            EventsArr->Num() > 0;
+
+        if (!bValidJson)
+        {
+            FileManager.Move(*(OriginalPath + TEXT(".corrupt")), *ClaimedPath, true, true);
+            continue;
+        }
+
+        const int32 BatchEventsCount = EventsArr->Num();
+        TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = FEdrathNetworkUtils::CreateAuthenticatedJsonRequest(
+            TEXT("POST"), TelemetryBaseUrl, Route, ApiAuthToken, PlayerScopeToken, 10.0f);
+        Request->SetContentAsString(PayloadJson);
+
+        TWeakObjectPtr<UEdrathTelemetrySubsystem> WeakSelf(this);
+        PendingHttpRequests.Add(Request);
+        Request->OnProcessRequestComplete().BindLambda(
+            [WeakSelf, BatchEventsCount, OriginalPath, ClaimedPath](
+                FHttpRequestPtr ReqPtr,
+                FHttpResponsePtr RespPtr,
+                bool bConnectedSuccessfully)
+            {
+                IFileManager& FM = IFileManager::Get();
+                const int32 Code = RespPtr.IsValid() ? RespPtr->GetResponseCode() : 0;
+                const bool bOk = bConnectedSuccessfully && (Code >= 200 && Code < 300);
+
+                if (bOk)
+                {
+                    FM.Delete(*ClaimedPath, false, true, true);
+                }
+                else
+                {
+                    FM.Move(*OriginalPath, *ClaimedPath, true, true);
+                }
+
+                if (WeakSelf.IsValid())
+                {
+                    WeakSelf->PendingHttpRequests.Remove(ReqPtr);
+                    WeakSelf->OnTelemetryHttpCompleted.Broadcast(bOk, Code, BatchEventsCount);
+                }
+            });
+
+        if (Request->ProcessRequest())
+        {
+            ++DispatchedCount;
+        }
+        else
+        {
+            PendingHttpRequests.Remove(Request);
+            FileManager.Move(*OriginalPath, *ClaimedPath, true, true);
+        }
+    }
+
+    return DispatchedCount;
 }
 
 void UEdrathTelemetrySubsystem::ClearQueue()

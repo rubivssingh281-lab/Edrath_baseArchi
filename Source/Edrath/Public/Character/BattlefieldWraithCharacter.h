@@ -84,6 +84,9 @@ public:
     virtual float ReceiveChronalHit_Implementation(float DamageAmount, float PoiseDamage, bool bIsEchoStrike, AActor* InstigatorActor, const FVector& HitLocation) override;
 
 private:
+    void UpdateTickDormancy();
+    void CompleteDefeatTransition(bool bWasEchoCombat, float ProjectionDelay);
+
     float StaggerRemainingTime = 0.0f;
 
     UPROPERTY()

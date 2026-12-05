@@ -10,6 +10,7 @@
 ABattlefieldWraithCharacter::ABattlefieldWraithCharacter()
 {
     PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.bStartWithTickEnabled = false;
 
     CurrentHealth = MaxHealth;
     bIsStaggered = false;
@@ -44,6 +45,38 @@ void ABattlefieldWraithCharacter::BeginPlay()
             BindToDirector(Cast<AAct1PreAlphaSliceDirector>(FoundDirector));
         }
     }
+
+    UpdateTickDormancy();
+}
+
+void ABattlefieldWraithCharacter::UpdateTickDormancy()
+{
+    const bool bNeedsTick = bIsStaggered || (bIsDefeated && DissolveProgress < 1.0f);
+    SetActorTickEnabled(bNeedsTick);
+}
+
+void ABattlefieldWraithCharacter::CompleteDefeatTransition(bool bWasEchoCombat, float ProjectionDelay)
+{
+    bIsDefeated = true;
+    bIsStaggered = false;
+    if (GetCapsuleComponent())
+    {
+        GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    }
+
+    OnWraithDefeated.Broadcast(this);
+    if (BoundDirector.IsValid())
+    {
+        if (bWasEchoCombat)
+        {
+            BoundDirector->RegisterBattlefieldWraithDefeatedUsingEchoCombat(ProjectionDelay);
+        }
+        else
+        {
+            BoundDirector->RegisterBattlefieldWraithDefeated();
+        }
+    }
+    UpdateTickDormancy();
 }
 
 void ABattlefieldWraithCharacter::Tick(float DeltaSeconds)
@@ -69,6 +102,8 @@ void ABattlefieldWraithCharacter::Tick(float DeltaSeconds)
             SetActorEnableCollision(false);
         }
     }
+
+    UpdateTickDormancy();
 }
 
 bool ABattlefieldWraithCharacter::TakeSlashDamage(float InDamage, AActor* DamageCauser)
@@ -89,18 +124,7 @@ bool ABattlefieldWraithCharacter::TakeSlashDamage(float InDamage, AActor* Damage
 
     if (CurrentHealth <= 0.0f)
     {
-        bIsDefeated = true;
-        bIsStaggered = false;
-        if (GetCapsuleComponent())
-        {
-            GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        }
-
-        OnWraithDefeated.Broadcast(this);
-        if (BoundDirector.IsValid())
-        {
-            BoundDirector->RegisterBattlefieldWraithDefeated();
-        }
+        CompleteDefeatTransition(false, 0.0f);
     }
 
     return true;
@@ -124,18 +148,11 @@ bool ABattlefieldWraithCharacter::TakeEchoStrikeDamage(float InDamage, AActor* D
 
     if (CurrentHealth <= 0.0f)
     {
-        bIsDefeated = true;
-        bIsStaggered = false;
-        if (GetCapsuleComponent())
-        {
-            GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        }
-
-        OnWraithDefeated.Broadcast(this);
-        if (BoundDirector.IsValid())
-        {
-            BoundDirector->RegisterBattlefieldWraithDefeatedUsingEchoCombat(ProjectionDelay);
-        }
+        CompleteDefeatTransition(true, ProjectionDelay);
+    }
+    else
+    {
+        UpdateTickDormancy();
     }
 
     return true;
