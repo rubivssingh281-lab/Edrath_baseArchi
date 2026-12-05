@@ -37,3 +37,17 @@ bool ATimeLoopSettlementManager::IsLoopBroken() const
 {
     return NarrativeSubsystem.IsValid() && NarrativeSubsystem->IsSettlementLoopBroken();
 }
+
+int32 ATimeLoopSettlementManager::GetCurrentSettlementDay() const
+{
+    return NarrativeSubsystem.IsValid() ? NarrativeSubsystem->GetCurrentSettlementLoopDay() : 1;
+}
+
+int32 ATimeLoopSettlementManager::GetRemainingLoopDays() const
+{
+    if (IsLoopBroken())
+    {
+        return 0;
+    }
+    return FMath::Max(0, 7 - GetCurrentSettlementDay());
+}

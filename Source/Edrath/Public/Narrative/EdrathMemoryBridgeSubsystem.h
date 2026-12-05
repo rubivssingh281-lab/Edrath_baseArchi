@@ -181,11 +181,49 @@ struct FEdrathRestoredMemoryContext
     TArray<FEdrathTemporalGraphEdge> ActiveGraphEdges;
 };
 
+/**
+ * FEdrathPlayerMemorySummary
+ * Lightweight slot summary counts returned by GET /api/v1/memory/{player_id}/summary.
+ */
+USTRUCT(BlueprintType)
+struct FEdrathPlayerMemorySummary
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    FString PlayerId;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    int32 CharacterStatesCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    int32 DialogueTurnsCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    int32 WorldFactsCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    int32 PlayerDetailsCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    int32 ActiveGraphEdgesCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    int32 HistoricalGraphEdgesCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    int32 TelemetryEventsCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI")
+    int32 WipeEpoch = 0;
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnMemoryContextRestoredSignature, FName, CharacterId, bool, bSuccess, const FEdrathRestoredMemoryContext&, Context);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnMemorySyncCompletedSignature, bool, bSuccess, int32, HttpStatusCode, const FString&, OperationName);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnHybridMemoryQueriedSignature, const FString&, QueryText, bool, bSuccess, const TArray<FEdrathHybridMemoryHit>&, Hits);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCampaignExportReceivedSignature, bool, bSuccess, const FString&, ExportJson);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCloudSaveWipedSignature, bool, bSuccess, int32, HttpStatusCode);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnPlayerMemorySummaryReceivedSignature, bool, bSuccess, const FEdrathPlayerMemorySummary&, Summary);
 
 /**
  * UEdrathMemoryBridgeSubsystem
@@ -277,6 +315,14 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Portability")
     int32 RestoreCampaignFromExportJson(const FString& ExportJson);
 
+    /** Requests O(log N) SQL count metrics and wipe_epoch via GET /api/v1/memory/{player_id}/summary. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI")
+    bool FetchPlayerMemorySummaryAsync();
+
+    /** Parses PlayerMemorySummaryResponse JSON into structured Unreal telemetry/summary fields. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Serialization")
+    bool ParsePlayerMemorySummaryJson(const FString& JsonPayload, FEdrathPlayerMemorySummary& OutSummary) const;
+
     /** Builds deterministic strict JSON payload matching FastAPI DialogueTurnCreateRequest. */
     UFUNCTION(BlueprintPure, Category="Edrath|MemoryAPI|Serialization")
     FString BuildTurnRequestJson(
@@ -346,6 +392,9 @@ public:
 
     UPROPERTY(BlueprintAssignable, Category="Edrath|MemoryAPI|Portability")
     FOnCloudSaveWipedSignature OnCloudSaveWiped;
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|MemoryAPI")
+    FOnPlayerMemorySummaryReceivedSignature OnPlayerMemorySummaryReceived;
 
 private:
     TSharedRef<IHttpRequest, ESPMode::ThreadSafe> CreateAuthenticatedRequest(const FString& Verb, const FString& RoutePath) const;

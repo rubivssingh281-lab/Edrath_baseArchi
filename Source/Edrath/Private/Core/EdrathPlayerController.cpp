@@ -1,5 +1,6 @@
 #include "Core/EdrathPlayerController.h"
 #include "Core/EdrathSaveSubsystem.h"
+#include "Core/EdrathTelemetrySubsystem.h"
 #include "Camera/EdrathDualCameraComponent.h"
 #include "Character/KaelCharacter.h"
 #include "Character/KaelInteractionScannerComponent.h"
@@ -316,9 +317,20 @@ bool AEdrathPlayerController::QuickSaveAndSyncCloud(const FString& SlotName)
 
     const FString ResolvedSlot = SlotName.IsEmpty() ? DefaultQuickSaveSlotName : SlotName;
     const bool bSaved = SaveSys->SaveGameToSlot(ResolvedSlot, 0);
-    if (bSaved && !SaveSys->bAutoSyncSavesToMemoryCloud)
+    if (bSaved)
     {
-        SaveSys->SyncSaveSnapshotToMemoryCloud();
+        if (!SaveSys->bAutoSyncSavesToMemoryCloud)
+        {
+            SaveSys->SyncSaveSnapshotToMemoryCloud();
+        }
+        if (UEdrathTelemetrySubsystem* Telemetry = GI->GetSubsystem<UEdrathTelemetrySubsystem>())
+        {
+            Telemetry->RecordBreadcrumb(TEXT("SaveSystem"), FString::Printf(TEXT("QuickSave %s"), *ResolvedSlot));
+            if (Telemetry->GetQueuedEventCount() > 0 && Telemetry->IsTelemetryUrlSafe(Telemetry->TelemetryBaseUrl))
+            {
+                Telemetry->DispatchTelemetryBatchAsync();
+            }
+        }
     }
     return bSaved;
 }
@@ -342,6 +354,10 @@ bool AEdrathPlayerController::QuickLoadLatestCheckpoint(const FString& SlotName)
     if (bLoaded)
     {
         DismissActiveOverlays();
+        if (UEdrathTelemetrySubsystem* Telemetry = GI->GetSubsystem<UEdrathTelemetrySubsystem>())
+        {
+            Telemetry->RecordBreadcrumb(TEXT("SaveSystem"), FString::Printf(TEXT("QuickLoad %s"), *ResolvedSlot));
+        }
     }
     return bLoaded;
 }

@@ -23,6 +23,12 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Act1")
     bool IsLoopBroken() const;
 
+    UFUNCTION(BlueprintPure, Category="Edrath|Act1")
+    int32 GetCurrentSettlementDay() const;
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Act1")
+    int32 GetRemainingLoopDays() const;
+
 protected:
     virtual void BeginPlay() override;
 

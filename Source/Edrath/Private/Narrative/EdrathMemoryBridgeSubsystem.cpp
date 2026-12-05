@@ -494,6 +494,38 @@ bool UEdrathMemoryBridgeSubsystem::ExportCampaignMemoryAsync(bool bIncludeHistor
     return Request->ProcessRequest();
 }
 
+bool UEdrathMemoryBridgeSubsystem::FetchPlayerMemorySummaryAsync()
+{
+    if (!IsServiceUrlSafe(ServiceBaseUrl) || ActivePlayerId.IsEmpty())
+    {
+        return false;
+    }
+
+    const FString Route = FString::Printf(TEXT("/api/v1/memory/%s/summary"), *ActivePlayerId);
+    TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = CreateAuthenticatedRequest(TEXT("GET"), Route);
+    TWeakObjectPtr<UEdrathMemoryBridgeSubsystem> WeakSelf(this);
+    PendingRequests.Add(Request);
+
+    Request->OnProcessRequestComplete().BindLambda(
+        [WeakSelf](FHttpRequestPtr ReqPtr, FHttpResponsePtr RespPtr, bool bConnectedSuccessfully)
+        {
+            if (!WeakSelf.IsValid())
+            {
+                return;
+            }
+            WeakSelf->PendingRequests.Remove(ReqPtr);
+            FEdrathPlayerMemorySummary Summary;
+            bool bSuccess = false;
+            if (bConnectedSuccessfully && RespPtr.IsValid() && RespPtr->GetResponseCode() == 200)
+            {
+                bSuccess = WeakSelf->ParsePlayerMemorySummaryJson(RespPtr->GetContentAsString(), Summary);
+            }
+            WeakSelf->OnPlayerMemorySummaryReceived.Broadcast(bSuccess, Summary);
+        });
+
+    return Request->ProcessRequest();
+}
+
 bool UEdrathMemoryBridgeSubsystem::ImportCampaignMemoryJsonAsync(const FString& CampaignJson, bool bReplaceExisting)
 {
     if (CampaignJson.IsEmpty())
@@ -924,6 +956,35 @@ bool UEdrathMemoryBridgeSubsystem::ParseHybridMemoryQueryJson(
         OutHits.Add(Hit);
     }
 
+    return true;
+}
+
+bool UEdrathMemoryBridgeSubsystem::ParsePlayerMemorySummaryJson(
+    const FString& JsonPayload,
+    FEdrathPlayerMemorySummary& OutSummary) const
+{
+    OutSummary = FEdrathPlayerMemorySummary();
+
+    TSharedPtr<FJsonObject> RootObj;
+    const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(JsonPayload);
+    if (!FJsonSerializer::Deserialize(Reader, RootObj) || !RootObj.IsValid())
+    {
+        return false;
+    }
+
+    if (!RootObj->TryGetStringField(TEXT("player_id"), OutSummary.PlayerId))
+    {
+        return false;
+    }
+
+    RootObj->TryGetNumberField(TEXT("character_states_count"), OutSummary.CharacterStatesCount);
+    RootObj->TryGetNumberField(TEXT("dialogue_turns_count"), OutSummary.DialogueTurnsCount);
+    RootObj->TryGetNumberField(TEXT("world_facts_count"), OutSummary.WorldFactsCount);
+    RootObj->TryGetNumberField(TEXT("player_details_count"), OutSummary.PlayerDetailsCount);
+    RootObj->TryGetNumberField(TEXT("active_graph_edges_count"), OutSummary.ActiveGraphEdgesCount);
+    RootObj->TryGetNumberField(TEXT("historical_graph_edges_count"), OutSummary.HistoricalGraphEdgesCount);
+    RootObj->TryGetNumberField(TEXT("telemetry_events_count"), OutSummary.TelemetryEventsCount);
+    RootObj->TryGetNumberField(TEXT("wipe_epoch"), OutSummary.WipeEpoch);
     return true;
 }
 
