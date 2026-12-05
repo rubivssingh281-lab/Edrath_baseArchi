@@ -34,9 +34,16 @@ docker compose up --build -d
 | `POST` | `/{player_id}/session-token` | Issue HMAC-SHA256 `X-Player-Token` scoped strictly to `{player_id}` |
 | `GET` | `/{player_id}/context/{character_id}` | Fetch cross-session restoration packet (relationship, summary, turns, facts, graph edges) |
 | `GET` | `/{player_id}/export` | Export portable campaign memory bundle (states, turns, facts, details, edges, telemetry count) |
+| `GET` | `/{player_id}/summary` | Return save-slot record counts and wipe epoch without loading stored payloads |
 | `POST` | `/{player_id}/import` | Atomically import/restore a portable campaign memory bundle (`replace_existing` supported) |
 | `DELETE` | `/{player_id}/characters/{character_id}` | Reset episodic turns & relationship state for a character |
 | `DELETE` | `/{player_id}` | Atomically wipe an entire save slot across all 6 tables & advance `PlayerSlotEpoch` to fence stale background tasks |
+
+## Request Tracing & Rate Limiting
+
+All `/api/` requests use an in-memory sliding-window limit keyed by client IP. The default is 600 requests per 60 seconds and both values are configurable through `EDRATH_MEMORY_RATE_LIMIT_REQUESTS_PER_MINUTE` and `EDRATH_MEMORY_RATE_LIMIT_WINDOW_SECONDS`. Throttled requests return an RFC 9457 `application/problem+json` response with HTTP `429` and a `Retry-After` header.
+
+API responses include `X-Request-Id`. A supplied request ID is echoed; otherwise the service generates a UUID-based ID.
 
 ## Telemetry Endpoints (`/api/v1/telemetry`)
 

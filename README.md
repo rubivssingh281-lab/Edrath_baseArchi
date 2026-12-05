@@ -1964,3 +1964,17 @@ Completed full regional interactable parity (`ATombSarcophagusActor`, `AMemoryFr
 | **3** | `feat(memory-bridge): add campaign export/import/wipe HTTP bridges, offline restore, and GameInstance telemetry spooling` | `UEdrathMemoryBridgeSubsystem` (`ExportCampaignMemoryAsync`, `ImportCampaignMemoryJsonAsync`, `WipeCloudSaveSlotAsync`, `RestoreCampaignFromExportJson`, `BuildImportRequestJsonFromExport`), `UEdrathGameInstance::Shutdown` |
 | **4** | `test(e2e): add Stage 8 world interactables, cloud portability restore, and telemetry spool tests` | `FEdrathWorldInteractablesAndCloudPortabilityTest` (`49` unique UE automation suites) |
 | **5** | `docs(stage8): update CHANGELOG, README & MemoryAPI import docs` | `CHANGELOG.md` (`[0.24.0]`), `README.md`, `Services/MemoryAPI/README.md` |
+
+---
+
+## 20. Stage 9 — Resilient Telemetry Replay, Memory Summary & Request Controls (Main Merge)
+
+Completed crash-safe boot-time telemetry replay, UE memory-summary and QuickSave telemetry integration, settlement-day helpers, bounded API request controls, and Stage 9 regression/CI coverage across **5 sequential commits** on `feature/stage9-spool-replay-resilience-ci`:
+
+| Commit # | Conventional Commit Scope | Deliverables |
+| :---: | :--- | :--- |
+| **1** | `perf(lifecycle): add crash-safe telemetry spool replay, wraith tick dormancy, and KaelHouse EndPlay cleanup` | `.uploading`/`.corrupt` spool transitions, `ABattlefieldWraithCharacter` tick dormancy, `AKaelHouseInteriorActor::EndPlay` cleanup |
+| **2** | `feat(memory-api): add sliding-window rate limiter, X-Request-Id tracing, and slot summary endpoint` | RFC 9457 `429` responses with `Retry-After`, request-ID tracing, `GET /api/v1/memory/{player_id}/summary` |
+| **3** | `feat(ue5-sync): add MemorySummary client parser, QuickSave telemetry auto-dispatch, and settlement loop day helpers` | `FEdrathPlayerMemorySummary`, async fetch/parser, QuickSave telemetry dispatch, settlement-day helpers |
+| **4** | `test(stage9): add automation coverage and CI parity checks` | `FEdrathTelemetryReplayTickDormancyAndSummaryTest`, unique/non-empty automation-suite and MemoryAPI hygiene checks in GitHub Actions |
+| **5** | `docs(stage9): update CHANGELOG, README & MemoryAPI request docs` | `CHANGELOG.md` (`[0.25.0]`), `README.md`, and `Services/MemoryAPI/README.md` |

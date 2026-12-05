@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.25.0] - 2026-12-05
+
+### Added & Integrated (Phase 31 Request-Safe Memory Summary, Telemetry Replay & UE Client Sync)
+- **MemoryAPI Request Controls & Save-Slot Summary (`Services/MemoryAPI/`)**:
+  - Added bounded per-client-IP sliding-window rate limiting for `/api/` requests, returning RFC 9457 `429` responses with `Retry-After`, and `X-Request-Id` tracing that preserves caller-provided IDs or generates one when absent.
+  - Added `GET /api/v1/memory/{player_id}/summary` with character, dialogue, world-fact, player-detail, active/historical graph-edge, telemetry-event, and wipe-epoch counts.
+- **UE5 Memory, Telemetry & Settlement Integration**:
+  - Added `FEdrathPlayerMemorySummary`, async summary fetching and JSON parsing, and QuickSave telemetry auto-dispatch.
+  - Added settlement day helpers and hardened boot-time telemetry spool replay with atomic `.uploading` claims and `.corrupt` quarantine; idled Battlefield Wraith ticks outside stagger/dissolve and cleaned up Kael House delegates in `EndPlay`.
+- **Verification**:
+  - Added `FEdrathTelemetryReplayTickDormancyAndSummaryTest`, bringing the project to 50 unique UE automation suites, and CI checks for non-empty, unique suites plus MemoryAPI database-artifact hygiene.
+
 ## [0.24.0] - 2026-12-04
 
 ### Added & Integrated (Phase 30 Complete World Interactables, Portable Cloud Import, Wipe-Epoch Concurrency Guard & Shutdown Telemetry Spooling)
