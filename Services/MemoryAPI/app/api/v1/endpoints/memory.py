@@ -24,6 +24,7 @@ from app.schemas.memory import (
     MemoryResetResponse,
     PlayerDetailResponse,
     PlayerDetailUpsertRequest,
+    PlayerMemorySummaryResponse,
     PlayerScopeTokenResponse,
     PlayerWipeResponse,
     SaveSnapshotSyncRequest,
@@ -209,6 +210,19 @@ async def reset_character_memory(
     """Clears episodic turns and relationship state for a character (e.g., timeline reset)."""
     safe_char = validate_safe_identifier(character_id, "character_id")
     return await service.reset_character_history(player_id, safe_char)
+
+
+@router.get(
+    "/{player_id}/summary",
+    response_model=PlayerMemorySummaryResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def get_player_memory_summary(
+    player_id: VerifiedPlayerId,
+    service: MemorySvc,
+) -> PlayerMemorySummaryResponse:
+    """Returns O(log N) SQL count metrics and wipe_epoch for a player's cloud save slot."""
+    return await service.get_player_memory_summary(player_id)
 
 
 @router.get(

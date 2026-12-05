@@ -457,3 +457,59 @@ class MemoryRepository:
         self._db.add(edge)
         await self._db.flush()
         return edge
+
+    async def summarize_player_slot(self, player_id: str) -> dict[str, int]:
+        count_queries = (
+            (
+                "character_states_count",
+                select(func.count())
+                .select_from(CharacterMemoryState)
+                .where(CharacterMemoryState.player_id == player_id),
+            ),
+            (
+                "dialogue_turns_count",
+                select(func.count())
+                .select_from(DialogueTurnRecord)
+                .where(DialogueTurnRecord.player_id == player_id),
+            ),
+            (
+                "world_facts_count",
+                select(func.count())
+                .select_from(WorldFactRecord)
+                .where(WorldFactRecord.player_id == player_id),
+            ),
+            (
+                "player_details_count",
+                select(func.count())
+                .select_from(PlayerDetailRecord)
+                .where(PlayerDetailRecord.player_id == player_id),
+            ),
+            (
+                "active_graph_edges_count",
+                select(func.count())
+                .select_from(TemporalMemoryEdge)
+                .where(
+                    TemporalMemoryEdge.player_id == player_id,
+                    TemporalMemoryEdge.valid_to_chapter.is_(None),
+                    TemporalMemoryEdge.invalidated_at.is_(None),
+                ),
+            ),
+            (
+                "historical_graph_edges_count",
+                select(func.count())
+                .select_from(TemporalMemoryEdge)
+                .where(
+                    TemporalMemoryEdge.player_id == player_id,
+                    or_(
+                        TemporalMemoryEdge.valid_to_chapter.is_not(None),
+                        TemporalMemoryEdge.invalidated_at.is_not(None),
+                    ),
+                ),
+            ),
+        )
+        summary: dict[str, int] = {}
+        for field_name, stmt in count_queries:
+            summary[field_name] = int(await self._db.scalar(stmt) or 0)
+        summary["telemetry_events_count"] = await self.count_player_telemetry_events(player_id)
+        summary["wipe_epoch"] = await self.get_wipe_epoch(player_id)
+        return summary

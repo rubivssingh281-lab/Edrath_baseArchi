@@ -35,6 +35,8 @@ class MemorySettings(BaseSettings):
     max_context_turns: int = Field(default=50, ge=1, le=200)
     summary_compaction_threshold: int = Field(default=16, ge=4, le=100)
     db_pool_size: int = Field(default=5, ge=1, le=50)
+    rate_limit_requests_per_minute: int = Field(default=600, ge=5, le=100_000)
+    rate_limit_window_seconds: float = Field(default=60.0, ge=1.0, le=3600.0)
 
 
 settings = MemorySettings()

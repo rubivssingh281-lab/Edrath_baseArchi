@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import math
 import re
+import time
+from collections import deque
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, Path, status
@@ -78,3 +81,43 @@ async def get_verified_player_id(
             detail="Missing required X-Player-Token header for player-scoped isolation",
         )
     return safe_player
+
+
+class SlidingWindowRateLimiter:
+    """Bounded per-key in-memory sliding-window rate limiter protecting API endpoints."""
+
+    def __init__(self, max_buckets: int = 4096) -> None:
+        self._max_buckets = max_buckets
+        self._buckets: dict[str, deque[float]] = {}
+
+    def reset(self) -> None:
+        self._buckets.clear()
+
+    def check_and_record(
+        self,
+        key: str,
+        limit: int,
+        window_seconds: float = 60.0,
+    ) -> tuple[bool, int]:
+        now = time.monotonic()
+        cutoff = now - window_seconds
+        bucket = self._buckets.get(key)
+        if bucket is None:
+            if len(self._buckets) >= self._max_buckets:
+                oldest_key = next(iter(self._buckets))
+                del self._buckets[oldest_key]
+            bucket = deque()
+            self._buckets[key] = bucket
+
+        while bucket and bucket[0] <= cutoff:
+            bucket.popleft()
+
+        if len(bucket) >= limit:
+            retry_after = max(1, math.ceil((bucket[0] + window_seconds) - now))
+            return False, retry_after
+
+        bucket.append(now)
+        return True, 0
+
+
+rate_limiter = SlidingWindowRateLimiter()

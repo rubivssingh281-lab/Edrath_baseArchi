@@ -19,6 +19,7 @@ from app.schemas.memory import (
     MemoryResetResponse,
     PlayerDetailResponse,
     PlayerDetailUpsertRequest,
+    PlayerMemorySummaryResponse,
     PlayerWipeResponse,
     SaveSnapshotSyncRequest,
     SaveSnapshotSyncResponse,
@@ -468,6 +469,13 @@ class MemoryService:
             imported_world_facts=len(payload.world_facts),
             imported_player_details=len(payload.player_details),
             imported_temporal_edges=len(payload.temporal_graph_edges),
+        )
+
+    async def get_player_memory_summary(self, player_id: str) -> PlayerMemorySummaryResponse:
+        counts = await self._repo.summarize_player_slot(player_id)
+        return PlayerMemorySummaryResponse(
+            player_id=player_id,
+            **counts,
         )
 
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -16,6 +17,7 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import engine, get_db, init_db
 from app.core.metrics import runtime_metrics
+from app.core.security import rate_limiter
 from app.schemas.memory import ProblemDetail
 from app.services.hybrid_rag import embed_text_cached
 
@@ -41,14 +43,47 @@ async def security_and_timing_headers(
     request: Request,
     call_next: Callable[[Request], Awaitable[Response]],
 ) -> Response:
-    """Attaches latency telemetry, updates RED counters, and enforces security headers."""
+    """Enforces API rate limiting, request-ID tracing, telemetry, and security headers."""
     started = time.perf_counter()
+    request_id = request.headers.get("X-Request-Id") or uuid.uuid4().hex
+    is_api_route = request.url.path.startswith("/api/")
+
+    if is_api_route:
+        client_host = request.client.host if request.client else "unknown"
+        allowed, retry_after = rate_limiter.check_and_record(
+            key=client_host,
+            limit=settings.rate_limit_requests_per_minute,
+            window_seconds=settings.rate_limit_window_seconds,
+        )
+        if not allowed:
+            elapsed_ms = (time.perf_counter() - started) * 1000.0
+            runtime_metrics.record(status.HTTP_429_TOO_MANY_REQUESTS, elapsed_ms)
+            problem = ProblemDetail(
+                title="Too Many Requests",
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Rate limit exceeded; retry after cooldown.",
+                instance=str(request.url.path),
+            )
+            return JSONResponse(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                content=problem.model_dump(),
+                media_type="application/problem+json",
+                headers={
+                    "Retry-After": str(retry_after),
+                    "X-Request-Id": request_id,
+                    "X-Process-Time-Ms": f"{elapsed_ms:.2f}",
+                    "X-Content-Type-Options": "nosniff",
+                    "Cache-Control": "no-store",
+                },
+            )
+
     response = await call_next(request)
     elapsed_ms = (time.perf_counter() - started) * 1000.0
     runtime_metrics.record(response.status_code, elapsed_ms)
+    response.headers["X-Request-Id"] = request_id
     response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
     response.headers["X-Content-Type-Options"] = "nosniff"
-    if request.url.path.startswith("/api/"):
+    if is_api_route:
         response.headers["Cache-Control"] = "no-store"
     return response
 

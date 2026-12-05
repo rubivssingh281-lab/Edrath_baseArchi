@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import settings
 from app.core.database import Base, build_async_engine, get_db, get_session_factory
-from app.core.security import mint_player_scope_token
+from app.core.security import mint_player_scope_token, rate_limiter
 from app.main import app
 from app.repositories.memory_repo import MemoryRepository
 from app.services.memory_service import run_background_turn_extraction
@@ -767,3 +767,98 @@ async def test_campaign_import_roundtrip_and_wipe_epoch_race_guard(
     )
     assert after_stale.status_code == 200
     assert after_stale.json()["temporal_graph_edges"] == []
+
+
+async def test_slot_summary_request_id_and_rate_limiter(api_client: AsyncClient) -> None:
+    hero_token = mint_player_scope_token("summary_hero")
+    other_token = mint_player_scope_token("other_hero")
+    hero_headers = {"X-Player-Token": hero_token}
+
+    # Import seeded campaign containing active + historical edge
+    imp = await api_client.post(
+        "/api/v1/memory/summary_hero/import",
+        json={
+            "replace_existing": True,
+            "character_states": [{"character_id": "Senn", "loyalty": 65.0}],
+            "dialogue_turns": [
+                {"character_id": "Senn", "speaker": "Kael", "utterance": "Watch the ridge."}
+            ],
+            "world_facts": [
+                {"fact_tag": "Lore.NhalGate", "statement": "The gate opened.", "region": "Nhal"}
+            ],
+            "player_details": [
+                {"detail_key": "stance", "detail_value": "Cautious", "category": "Profile"}
+            ],
+            "temporal_graph_edges": [
+                {
+                    "subject": "NhalGate",
+                    "predicate": "GATE_STATE",
+                    "object_value": "Locked",
+                    "fact_summary": "Ch.1 gate locked.",
+                    "valid_from_chapter": 1,
+                    "valid_to_chapter": 2,
+                },
+                {
+                    "subject": "NhalGate",
+                    "predicate": "GATE_STATE",
+                    "object_value": "Open",
+                    "fact_summary": "Ch.2 gate opened.",
+                    "valid_from_chapter": 2,
+                },
+            ],
+        },
+        headers=hero_headers,
+    )
+    assert imp.status_code == 200
+
+    # Caller X-Request-Id is propagated cleanly; BOLA rejected across tenant boundary
+    custom_req_id = "edrath-stage9-req-001"
+    summary_resp = await api_client.get(
+        "/api/v1/memory/summary_hero/summary",
+        headers={**hero_headers, "X-Request-Id": custom_req_id},
+    )
+    assert summary_resp.status_code == 200
+    assert summary_resp.headers["x-request-id"] == custom_req_id
+    s = summary_resp.json()
+    assert s["player_id"] == "summary_hero"
+    assert s["character_states_count"] == 1
+    assert s["dialogue_turns_count"] == 1
+    assert s["world_facts_count"] == 1
+    assert s["player_details_count"] == 1
+    assert s["active_graph_edges_count"] == 1
+    assert s["historical_graph_edges_count"] == 1
+    assert s["wipe_epoch"] == 1
+
+    bola_summary = await api_client.get(
+        "/api/v1/memory/summary_hero/summary",
+        headers={"X-Player-Token": other_token},
+    )
+    assert bola_summary.status_code == 403
+
+    # Verify sliding-window rate limiter emits RFC 9457 429 + Retry-After, skips probes
+    prev_limit = settings.rate_limit_requests_per_minute
+    rate_limiter.reset()
+    settings.rate_limit_requests_per_minute = 5
+    try:
+        for _ in range(5):
+            ok_resp = await api_client.get(
+                "/api/v1/memory/summary_hero/summary",
+                headers=hero_headers,
+            )
+            assert ok_resp.status_code == 200
+
+        throttled = await api_client.get(
+            "/api/v1/memory/summary_hero/summary",
+            headers=hero_headers,
+        )
+        assert throttled.status_code == 429
+        assert throttled.headers["content-type"].startswith("application/problem+json")
+        assert int(throttled.headers["retry-after"]) >= 1
+        assert throttled.json()["title"] == "Too Many Requests"
+
+        # Health probe remains unthrottled during API overload
+        health = await api_client.get("/healthz")
+        assert health.status_code == 200
+    finally:
+        settings.rate_limit_requests_per_minute = prev_limit
+        rate_limiter.reset()

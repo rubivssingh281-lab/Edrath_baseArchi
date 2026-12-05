@@ -348,3 +348,19 @@ class CampaignImportResponse(BaseModel):
     imported_world_facts: int
     imported_player_details: int
     imported_temporal_edges: int
+
+
+class PlayerMemorySummaryResponse(BaseModel):
+    """Lightweight SQL COUNT summary for save-slot inspection without loading text payloads."""
+
+    model_config = ConfigDict(strict=True)
+
+    player_id: str
+    character_states_count: int
+    dialogue_turns_count: int
+    world_facts_count: int
+    player_details_count: int
+    active_graph_edges_count: int
+    historical_graph_edges_count: int
+    telemetry_events_count: int
+    wipe_epoch: int
