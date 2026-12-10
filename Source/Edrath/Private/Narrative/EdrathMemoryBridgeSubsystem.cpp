@@ -526,6 +526,52 @@ bool UEdrathMemoryBridgeSubsystem::FetchPlayerMemorySummaryAsync()
     return Request->ProcessRequest();
 }
 
+bool UEdrathMemoryBridgeSubsystem::FetchTimelineDiffAsync(
+    int32 FromChapter,
+    int32 ToChapter,
+    const FString& TimelineStateFilter)
+{
+    if (!IsServiceUrlSafe(ServiceBaseUrl) || ActivePlayerId.IsEmpty())
+    {
+        return false;
+    }
+
+    const int32 SafeFrom = FMath::Clamp(FromChapter, 1, 1000);
+    const int32 SafeTo = FMath::Clamp(ToChapter, 1, 1000);
+    FString Route = FString::Printf(
+        TEXT("/api/v1/memory/%s/timeline-diff?from_chapter=%d&to_chapter=%d"),
+        *ActivePlayerId,
+        SafeFrom,
+        SafeTo);
+    if (!TimelineStateFilter.IsEmpty())
+    {
+        Route += FString::Printf(TEXT("&timeline_state=%s"), *FGenericPlatformHttp::UrlEncode(TimelineStateFilter));
+    }
+
+    TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = CreateAuthenticatedRequest(TEXT("GET"), Route);
+    TWeakObjectPtr<UEdrathMemoryBridgeSubsystem> WeakSelf(this);
+    PendingRequests.Add(Request);
+
+    Request->OnProcessRequestComplete().BindLambda(
+        [WeakSelf, SafeFrom, SafeTo](FHttpRequestPtr ReqPtr, FHttpResponsePtr RespPtr, bool bConnectedSuccessfully)
+        {
+            if (!WeakSelf.IsValid())
+            {
+                return;
+            }
+            WeakSelf->PendingRequests.Remove(ReqPtr);
+            TArray<FEdrathTimelineDiffEntry> Entries;
+            bool bSuccess = false;
+            if (bConnectedSuccessfully && RespPtr.IsValid() && RespPtr->GetResponseCode() == 200)
+            {
+                bSuccess = WeakSelf->ParseTimelineDiffJson(RespPtr->GetContentAsString(), Entries);
+            }
+            WeakSelf->OnTimelineDiffReceived.Broadcast(SafeFrom, SafeTo, bSuccess, Entries);
+        });
+
+    return Request->ProcessRequest();
+}
+
 bool UEdrathMemoryBridgeSubsystem::ImportCampaignMemoryJsonAsync(const FString& CampaignJson, bool bReplaceExisting)
 {
     if (CampaignJson.IsEmpty())
@@ -985,6 +1031,48 @@ bool UEdrathMemoryBridgeSubsystem::ParsePlayerMemorySummaryJson(
     RootObj->TryGetNumberField(TEXT("historical_graph_edges_count"), OutSummary.HistoricalGraphEdgesCount);
     RootObj->TryGetNumberField(TEXT("telemetry_events_count"), OutSummary.TelemetryEventsCount);
     RootObj->TryGetNumberField(TEXT("wipe_epoch"), OutSummary.WipeEpoch);
+    return true;
+}
+
+bool UEdrathMemoryBridgeSubsystem::ParseTimelineDiffJson(
+    const FString& JsonPayload,
+    TArray<FEdrathTimelineDiffEntry>& OutEntries) const
+{
+    OutEntries.Reset();
+
+    TSharedPtr<FJsonObject> RootObj;
+    const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(JsonPayload);
+    if (!FJsonSerializer::Deserialize(Reader, RootObj) || !RootObj.IsValid())
+    {
+        return false;
+    }
+
+    const TArray<TSharedPtr<FJsonValue>>* ItemsArray = nullptr;
+    if (!RootObj->TryGetArrayField(TEXT("items"), ItemsArray) || !ItemsArray)
+    {
+        return false;
+    }
+
+    for (const TSharedPtr<FJsonValue>& Val : *ItemsArray)
+    {
+        const TSharedPtr<FJsonObject> ItemObj = Val.IsValid() ? Val->AsObject() : nullptr;
+        if (!ItemObj.IsValid())
+        {
+            continue;
+        }
+
+        FEdrathTimelineDiffEntry Entry;
+        ItemObj->TryGetStringField(TEXT("subject"), Entry.Subject);
+        ItemObj->TryGetStringField(TEXT("predicate"), Entry.Predicate);
+        ItemObj->TryGetStringField(TEXT("timeline_state"), Entry.TimelineState);
+        ItemObj->TryGetStringField(TEXT("change_type"), Entry.ChangeType);
+        ItemObj->TryGetStringField(TEXT("before_object"), Entry.BeforeObject);
+        ItemObj->TryGetStringField(TEXT("after_object"), Entry.AfterObject);
+        ItemObj->TryGetStringField(TEXT("before_summary"), Entry.BeforeSummary);
+        ItemObj->TryGetStringField(TEXT("after_summary"), Entry.AfterSummary);
+        OutEntries.Add(Entry);
+    }
+
     return true;
 }
 

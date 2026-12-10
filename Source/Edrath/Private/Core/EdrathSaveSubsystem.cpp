@@ -298,3 +298,32 @@ bool UEdrathSaveSubsystem::SyncSaveSnapshotToMemoryCloud(const UEdrathSaveGame* 
     }
     return false;
 }
+
+FString UEdrathSaveSubsystem::ComputeSaveSnapshotDigest(const UEdrathSaveGame* SaveObject) const
+{
+    const FString SnapshotJson = BuildSaveSnapshotJson(SaveObject);
+    if (SnapshotJson.IsEmpty())
+    {
+        return FString();
+    }
+    const uint32 Checksum = FCrc::StrCrc32(*SnapshotJson);
+    return FString::Printf(TEXT("crc32:%08x"), Checksum);
+}
+
+bool UEdrathSaveSubsystem::IsSaveSnapshotValid(const UEdrathSaveGame* SaveObject) const
+{
+    const UEdrathSaveGame* TargetSave = SaveObject ? SaveObject : ActiveSaveData.Get();
+    if (!TargetSave)
+    {
+        return false;
+    }
+    if (TargetSave->CurrentSettlementLoopDay < 1 || TargetSave->CurrentSettlementLoopDay > 7)
+    {
+        return false;
+    }
+    if (TargetSave->ClockUsagePrunedFuturesCount < 0)
+    {
+        return false;
+    }
+    return !BuildSaveSnapshotJson(TargetSave).IsEmpty();
+}
