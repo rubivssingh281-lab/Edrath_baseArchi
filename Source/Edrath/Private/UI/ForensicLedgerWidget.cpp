@@ -1,6 +1,7 @@
 #include "UI/ForensicLedgerWidget.h"
 #include "Components/TextBlock.h"
 #include "Components/PanelWidget.h"
+#include "Narrative/EdrathForensicSubsystem.h"
 #include "Narrative/EdrathNarrativeSubsystem.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
@@ -108,6 +109,16 @@ bool UForensicLedgerWidget::SelectEvidenceByTag(FGameplayTag EvidenceTag)
             SelectedRecord = Record;
             bHasSelection = true;
             UpdateDetailView(Record);
+            if (const UWorld* World = GetWorld())
+            {
+                if (UGameInstance* GI = World->GetGameInstance())
+                {
+                    if (UEdrathForensicSubsystem* Forensics = GI->GetSubsystem<UEdrathForensicSubsystem>())
+                    {
+                        Forensics->MarkClueAnalyzed(EvidenceTag);
+                    }
+                }
+            }
             OnEvidenceSelected.Broadcast(Record);
             return true;
         }

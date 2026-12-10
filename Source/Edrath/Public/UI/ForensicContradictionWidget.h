@@ -84,6 +84,14 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|UI|Deduction")
     bool AreBothSlotsFilled() const { return SlottedClueA.IsValid() && SlottedClueB.IsValid(); }
 
+    UFUNCTION(BlueprintPure, Category="Edrath|UI|Deduction")
+    float GetBreakthroughCompletionRatio() const
+    {
+        return DeductionRules.Num() > 0
+            ? FMath::Clamp(static_cast<float>(ResolvedBreakthroughs.Num()) / static_cast<float>(DeductionRules.Num()), 0.0f, 1.0f)
+            : 0.0f;
+    }
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|UI|Deduction")
     FOnContradictionResolvedEvent OnContradictionResolved;
 

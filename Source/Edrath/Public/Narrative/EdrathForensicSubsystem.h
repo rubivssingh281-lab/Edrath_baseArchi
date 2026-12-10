@@ -56,6 +56,14 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Forensics")
     int32 GetUnlockedBreakthroughCount() const { return UnlockedBreakthroughs.Num(); }
 
+    /** Returns count of clues analyzed in Ledger or synthesized into breakthroughs. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Forensics")
+    int32 GetAnalyzedClueCount() const;
+
+    /** Clears all discovered clues & breakthroughs cleanly when wiping or resetting a timeline. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Forensics")
+    void ResetForensicMatrix();
+
     /** Serializes all discovered clues and breakthroughs into a SaveGame object. */
     UFUNCTION(BlueprintCallable, Category="Edrath|Forensics")
     void SerializeToSaveGame(UEdrathSaveGame* SaveGame) const;
@@ -63,6 +71,9 @@ public:
     /** Restores forensic matrix state from a loaded SaveGame object. */
     UFUNCTION(BlueprintCallable, Category="Edrath|Forensics")
     void DeserializeFromSaveGame(const UEdrathSaveGame* SaveGame);
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Forensics|MemorySync")
+    bool bAutoSyncBreakthroughsToCloud = false;
 
     UPROPERTY(BlueprintAssignable, Category="Edrath|Forensics")
     FOnClueMatrixDiscovered OnClueDiscovered;
