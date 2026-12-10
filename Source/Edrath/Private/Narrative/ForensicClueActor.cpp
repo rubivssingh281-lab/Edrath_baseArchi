@@ -22,6 +22,17 @@ void AForensicClueActor::BeginPlay()
     }
 }
 
+void AForensicClueActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (BoundBlackClock.IsValid())
+    {
+        BoundBlackClock->OnTimelineStateShifted.RemoveDynamic(
+            this, &AForensicClueActor::HandleTimelineStateShifted);
+        BoundBlackClock.Reset();
+    }
+    Super::EndPlay(EndPlayReason);
+}
+
 UEdrathNarrativeSubsystem* AForensicClueActor::GetNarrativeSubsystem() const
 {
     if (const UWorld* World = GetWorld())
@@ -79,6 +90,12 @@ bool AForensicClueActor::Inspect(AActor* Inspector)
 
 void AForensicClueActor::BindToBlackClock(UBlackClockComponent* BlackClock)
 {
+    if (BoundBlackClock.IsValid() && BoundBlackClock.Get() != BlackClock)
+    {
+        BoundBlackClock->OnTimelineStateShifted.RemoveDynamic(
+            this, &AForensicClueActor::HandleTimelineStateShifted);
+    }
+    BoundBlackClock = BlackClock;
     if (BlackClock)
     {
         BlackClock->OnTimelineStateShifted.AddUniqueDynamic(

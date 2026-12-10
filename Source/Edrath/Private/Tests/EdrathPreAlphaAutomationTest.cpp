@@ -4185,6 +4185,129 @@ bool FEdrathTelemetryReplayTickDormancyAndSummaryTest::RunTest(const FString&)
 }
 
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathDelegateCleanupForensicsAndTimelineDiffTest,
+    "Edrath.PreAlpha.DelegateCleanupForensicsAndTimelineDiff",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathDelegateCleanupForensicsAndTimelineDiffTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UEdrathGameInstance* GameInstance = NewObject<UEdrathGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->bReplayTelemetrySpoolsOnInit = false;
+    GameInstance->Init();
+
+    AKaelCharacter* Kael = TestWorld->SpawnActor<AKaelCharacter>();
+    AForensicClueActor* Clue = TestWorld->SpawnActor<AForensicClueActor>();
+    ADyingSoldierActor* Soldier = TestWorld->SpawnActor<ADyingSoldierActor>();
+    AAct1BattlefieldLevelScriptActor* LevelScript = TestWorld->SpawnActor<AAct1BattlefieldLevelScriptActor>();
+    ANhalFactionManager* NhalMgr = TestWorld->SpawnActor<ANhalFactionManager>();
+    AUnwrittenIslandSpawner* IslandSpawner = TestWorld->SpawnActor<AUnwrittenIslandSpawner>();
+    UEdrathForensicSubsystem* Forensics = GameInstance->GetSubsystem<UEdrathForensicSubsystem>();
+    UEdrathNarrativeSubsystem* Narrative = GameInstance->GetSubsystem<UEdrathNarrativeSubsystem>();
+    UEdrathSaveSubsystem* SaveSys = GameInstance->GetSubsystem<UEdrathSaveSubsystem>();
+    UEdrathMemoryBridgeSubsystem* MemoryBridge = GameInstance->GetSubsystem<UEdrathMemoryBridgeSubsystem>();
+
+    // 1. Verify EndPlay delegate unbinding executes cleanly across Clue, Soldier, and LevelScript
+    if (Kael && Clue && Soldier && LevelScript)
+    {
+        Clue->BindToBlackClock(Kael->BlackClockComponent);
+        Clue->Destroy();
+        Soldier->Destroy();
+        LevelScript->Destroy();
+    }
+
+    // 2. Forensics matrix analyzed tracking, contradiction completion ratio, and reset
+    if (Forensics && Narrative)
+    {
+        Forensics->ResetForensicMatrix();
+        TestTrue(TEXT("RegisterDiscoveredClue adds QuestAct1Crypt"),
+            Forensics->RegisterDiscoveredClue(EdrathGameplayTags::QuestAct1Crypt, EEdrathRegion::Veyl,
+                FText::FromString(TEXT("Living priest voice"))));
+        TestTrue(TEXT("MarkClueAnalyzed marks QuestAct1Crypt analyzed"),
+            Forensics->MarkClueAnalyzed(EdrathGameplayTags::QuestAct1Crypt));
+        TestEqual(TEXT("GetAnalyzedClueCount equals 1"), Forensics->GetAnalyzedClueCount(), 1);
+
+        UForensicContradictionWidget* ContradictionWidget = NewObject<UForensicContradictionWidget>(TestWorld);
+        if (ContradictionWidget)
+        {
+            ContradictionWidget->RegisterDefaultDeductionRules();
+            ContradictionWidget->SlotPrimaryClue(EdrathGameplayTags::QuestAct1Crypt);
+            ContradictionWidget->SlotContradictoryClue(EdrathGameplayTags::Twist1);
+            const FContradictionResolutionResult Res = ContradictionWidget->AttemptResolveContradiction();
+            TestTrue(TEXT("Contradiction breakthrough resolves cleanly"), Res.bSuccess);
+            TestTrue(TEXT("Breakthrough completion ratio > 0"),
+                ContradictionWidget->GetBreakthroughCompletionRatio() > 0.0f);
+        }
+
+        Forensics->ResetForensicMatrix();
+        TestEqual(TEXT("ResetForensicMatrix clears discovered clues"), Forensics->GetDiscoveredClueCount(), 0);
+        TestEqual(TEXT("ResetForensicMatrix clears breakthroughs"), Forensics->GetUnlockedBreakthroughCount(), 0);
+    }
+
+    // 3. NhalFactionManager Twist 3 narrative/echo cleanup & UnwrittenIslandSpawner dormancy
+    if (NhalMgr && Narrative)
+    {
+        TestTrue(TEXT("RestoreNhalCitizen triggers Twist 3 once"), NhalMgr->RestoreNhalCitizen(TEXT("Nhal_Citizen_01")));
+        TestTrue(TEXT("NhalFactionManager marks Twist 3 triggered"), NhalMgr->HasTriggeredTwistThree());
+        NhalMgr->ClearSpawnedCompanionEchoes();
+        TestEqual(TEXT("ClearSpawnedCompanionEchoes leaves 0 echoes"), NhalMgr->GetSpawnedEchoCount(), 0);
+    }
+
+    if (IslandSpawner)
+    {
+        TestFalse(TEXT("Empty UnwrittenIslandSpawner stays tick-dormant"), IslandSpawner->IsActorTickEnabled());
+        IslandSpawner->ClearMaterializedIslands();
+        IslandSpawner->Destroy();
+    }
+
+    // 4. MemoryBridge timeline-diff parser & SaveSubsystem CRC-32C integrity digest
+    if (MemoryBridge)
+    {
+        const FString DiffPayload = TEXT(
+            "{\"player_id\":\"stage10_hero\",\"from_chapter\":1,\"to_chapter\":3,"
+            "\"total_changes\":2,\"added_count\":1,\"changed_count\":1,\"removed_count\":0,"
+            "\"items\":[{\"subject\":\"CryptBell\",\"predicate\":\"BELL_STATE\","
+            "\"timeline_state\":\"PresentTimeline\",\"change_type\":\"CHANGED\","
+            "\"before_object\":\"Intact\",\"after_object\":\"Shattered\","
+            "\"before_summary\":\"Ch.1 intact\",\"after_summary\":\"Ch.2 shattered\"},"
+            "{\"subject\":\"SecretArchive\",\"predicate\":\"DISCOVERY\","
+            "\"timeline_state\":\"PresentTimeline\",\"change_type\":\"ADDED\","
+            "\"after_object\":\"Revealed\",\"after_summary\":\"Ch.3 archive\"}]}");
+
+        TArray<FEdrathTimelineDiffEntry> ParsedDiffs;
+        TestTrue(TEXT("ParseTimelineDiffJson parses valid timeline diff payload"),
+            MemoryBridge->ParseTimelineDiffJson(DiffPayload, ParsedDiffs));
+        TestEqual(TEXT("ParsedDiffs contains 2 entries"), ParsedDiffs.Num(), 2);
+        if (ParsedDiffs.Num() == 2)
+        {
+            TestEqual(TEXT("First diff change type is CHANGED"), ParsedDiffs[0].ChangeType, FString(TEXT("CHANGED")));
+            TestEqual(TEXT("Second diff change type is ADDED"), ParsedDiffs[1].ChangeType, FString(TEXT("ADDED")));
+        }
+    }
+
+    if (SaveSys)
+    {
+        TestTrue(TEXT("ActiveSaveData passes snapshot invariant checks"), SaveSys->IsSaveSnapshotValid());
+        const FString Digest = SaveSys->ComputeSaveSnapshotDigest();
+        TestTrue(TEXT("ComputeSaveSnapshotDigest emits crc32: prefix"), Digest.StartsWith(TEXT("crc32:")));
+        TestEqual(TEXT("ComputeSaveSnapshotDigest is deterministic"), Digest, SaveSys->ComputeSaveSnapshotDigest());
+    }
+
+    GameInstance->bFlushTelemetrySpoolOnShutdown = false;
+    GameInstance->Shutdown();
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
+
 
 
 

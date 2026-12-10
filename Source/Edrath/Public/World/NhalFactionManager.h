@@ -8,6 +8,8 @@
 class AActor;
 class AKaelCharacter;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnNhalCitizenRestoredSignature, FName, CitizenId, int32, TotalRestoredCount, bool, bTwistThreeTriggered);
+
 UCLASS()
 class EDRATH_API ANhalFactionManager : public AActor
 {
@@ -42,6 +44,15 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="Edrath|Nhal")
     int32 SpawnActiveCompanionEchoes(const TArray<FName>& CompanionIds, FVector Origin, float Spacing = 180.0f);
+
+    UFUNCTION(BlueprintCallable, Category="Edrath|Nhal")
+    void ClearSpawnedCompanionEchoes();
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Nhal")
+    int32 GetSpawnedEchoCount() const { return SpawnedCompanionEchoes.Num(); }
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|Nhal")
+    FOnNhalCitizenRestoredSignature OnNhalCitizenRestored;
 
     UFUNCTION(BlueprintCallable, Category="Edrath|Nhal")
     bool RestoreNhalCitizen(FName CitizenId);

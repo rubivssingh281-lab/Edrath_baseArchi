@@ -1,5 +1,8 @@
 #include "Narrative/EdrathForensicSubsystem.h"
 #include "Core/EdrathGameplayTags.h"
+#include "Engine/GameInstance.h"
+#include "Narrative/EdrathMemoryBridgeSubsystem.h"
+#include "Narrative/EdrathNarrativeSubsystem.h"
 
 void UEdrathForensicSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -81,7 +84,53 @@ bool UEdrathForensicSubsystem::CommitBreakthrough(FGameplayTag BreakthroughTag, 
     }
 
     OnBreakthroughUnlocked.Broadcast(BreakthroughTag, ClueA, ClueB);
+
+    if (bAutoSyncBreakthroughsToCloud)
+    {
+        if (UGameInstance* GI = GetGameInstance())
+        {
+            if (UEdrathMemoryBridgeSubsystem* MemoryBridge = GI->GetSubsystem<UEdrathMemoryBridgeSubsystem>())
+            {
+                int32 Chapter = 1;
+                if (const UEdrathNarrativeSubsystem* Narrative = GI->GetSubsystem<UEdrathNarrativeSubsystem>())
+                {
+                    Chapter = FMath::Max(1, Narrative->ActiveNarrativeChapter);
+                }
+                const FString Summary = FString::Printf(
+                    TEXT("Kael deduced contradiction %s linking %s and %s."),
+                    *BreakthroughTag.ToString(),
+                    *ClueA.ToString(),
+                    *ClueB.ToString());
+                MemoryBridge->SyncTemporalGraphFactAsync(
+                    TEXT("ForensicMatrix"),
+                    BreakthroughTag.ToString(),
+                    TEXT("Unlocked"),
+                    Summary,
+                    Chapter);
+            }
+        }
+    }
     return true;
+}
+
+int32 UEdrathForensicSubsystem::GetAnalyzedClueCount() const
+{
+    int32 Count = 0;
+    for (const auto& Kvp : ClueMatrix)
+    {
+        if (Kvp.Value.Status == EEdrathClueInvestigationStatus::AnalyzedInLedger ||
+            Kvp.Value.Status == EEdrathClueInvestigationStatus::SynthesizedBreakthrough)
+        {
+            ++Count;
+        }
+    }
+    return Count;
+}
+
+void UEdrathForensicSubsystem::ResetForensicMatrix()
+{
+    ClueMatrix.Empty();
+    UnlockedBreakthroughs.Empty();
 }
 
 bool UEdrathForensicSubsystem::IsBreakthroughUnlocked(FGameplayTag BreakthroughTag) const

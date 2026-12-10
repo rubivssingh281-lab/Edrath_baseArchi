@@ -113,19 +113,21 @@ if ($PlaceholderHits.Count -gt 0) {
     Report-Ok "Zero TODO/FIXME/PLACEHOLDER markers found in Source/, Shaders/, or Config/."
 }
 
-# 5. External Subsystem Delegate Cleanup Audit
-$SubsystemSubscribeFiles = Get-ChildItem -Path $PrivateRoot -Recurse -Filter "*.cpp" | ForEach-Object {
+# 5. Dynamic Delegate Cleanup Audit (every runtime .cpp using AddDynamic/AddUniqueDynamic must unbind via RemoveDynamic)
+$SubsystemSubscribeFiles = Get-ChildItem -Path $PrivateRoot -Recurse -Filter "*.cpp" | Where-Object {
+    $_.FullName -notmatch '[\\/]Tests[\\/]'
+} | ForEach-Object {
     $Text = Get-Content $_.FullName -Raw
-    if ($Text -match '(GetNarrativeSubsystem|GetGameInstance|Subsystem|DualCameraComponent|OnClicked).*Add(Unique)?Dynamic' -and $Text -notmatch 'RemoveDynamic') {
+    if ($Text -match '\bAdd(?:Unique)?Dynamic\s*\(' -and $Text -notmatch '\bRemoveDynamic\s*\(') {
         $_.FullName
     }
 }
 if ($SubsystemSubscribeFiles.Count -gt 0) {
     foreach ($F in $SubsystemSubscribeFiles) {
-        Report-Error "External delegate binding without RemoveDynamic cleanup in: $F"
+        Report-Error "Dynamic delegate binding without RemoveDynamic cleanup in: $F"
     }
 } else {
-    Report-Ok "All external subsystem/widget/UI delegate subscriptions have matching RemoveDynamic cleanup."
+    Report-Ok "All runtime dynamic delegate bindings have matching RemoveDynamic cleanup."
 }
 
 # 6. LF Line Endings Check (matching .gitattributes *.h/*.cpp/*.cs/*.ini/*.usf eol=lf)

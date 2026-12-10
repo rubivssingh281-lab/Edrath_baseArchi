@@ -25,6 +25,16 @@ void AAct1BattlefieldLevelScriptActor::BeginPlay()
     AssembleVerticalSlice();
 }
 
+void AAct1BattlefieldLevelScriptActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (SliceDirector)
+    {
+        SliceDirector->OnAct1PreAlphaCompleted.RemoveDynamic(
+            this, &AAct1BattlefieldLevelScriptActor::HandleAct1Completed);
+    }
+    Super::EndPlay(EndPlayReason);
+}
+
 void AAct1BattlefieldLevelScriptActor::AssembleVerticalSlice()
 {
     if (bSliceInitialized || !GetWorld())
@@ -54,7 +64,8 @@ void AAct1BattlefieldLevelScriptActor::AssembleVerticalSlice()
 
     if (SliceDirector)
     {
-        SliceDirector->OnAct1PreAlphaCompleted.AddDynamic(this, &AAct1BattlefieldLevelScriptActor::HandleAct1Completed);
+        SliceDirector->OnAct1PreAlphaCompleted.AddUniqueDynamic(
+            this, &AAct1BattlefieldLevelScriptActor::HandleAct1Completed);
 
         // Bind Zone 1
         if (DyingSoldier)

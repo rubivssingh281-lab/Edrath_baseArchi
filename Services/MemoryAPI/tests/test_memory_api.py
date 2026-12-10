@@ -862,3 +862,94 @@ async def test_slot_summary_request_id_and_rate_limiter(api_client: AsyncClient)
     finally:
         settings.rate_limit_requests_per_minute = prev_limit
         rate_limiter.reset()
+
+
+async def test_timeline_diff_and_paginated_turns_endpoints(api_client: AsyncClient) -> None:
+    hero_token = mint_player_scope_token("diff_hero")
+    other_token = mint_player_scope_token("other_hero")
+    hero_headers = {"X-Player-Token": hero_token}
+
+    # Seed Chapter 1 -> Chapter 3 evolution + 3 paginated dialogue turns
+    imp = await api_client.post(
+        "/api/v1/memory/diff_hero/import",
+        json={
+            "replace_existing": True,
+            "dialogue_turns": [
+                {"character_id": "Ilyra", "speaker": "Kael", "utterance": "Turn one."},
+                {"character_id": "Ilyra", "speaker": "Ilyra", "utterance": "Turn two."},
+                {"character_id": "Ilyra", "speaker": "Kael", "utterance": "Turn three."},
+                {"character_id": "Orren", "speaker": "Orren", "utterance": "Hold the watch."},
+            ],
+            "temporal_graph_edges": [
+                {
+                    "subject": "CryptBell",
+                    "predicate": "BELL_STATE",
+                    "object_value": "Intact",
+                    "fact_summary": "Ch.1 bell intact.",
+                    "valid_from_chapter": 1,
+                    "valid_to_chapter": 2,
+                },
+                {
+                    "subject": "CryptBell",
+                    "predicate": "BELL_STATE",
+                    "object_value": "Shattered",
+                    "fact_summary": "Ch.2 bell shattered.",
+                    "valid_from_chapter": 2,
+                },
+                {
+                    "subject": "IllusionVow",
+                    "predicate": "STATUS",
+                    "object_value": "Active",
+                    "fact_summary": "Ch.1 binding vow held until Ch.2.",
+                    "valid_from_chapter": 1,
+                    "valid_to_chapter": 2,
+                },
+                {
+                    "subject": "SecretArchive",
+                    "predicate": "DISCOVERY",
+                    "object_value": "Revealed",
+                    "fact_summary": "Discovered beneath Veyl in Ch.3.",
+                    "valid_from_chapter": 3,
+                },
+            ],
+        },
+        headers=hero_headers,
+    )
+    assert imp.status_code == 200
+
+    diff_resp = await api_client.get(
+        "/api/v1/memory/diff_hero/timeline-diff",
+        params={"from_chapter": 1, "to_chapter": 3},
+        headers=hero_headers,
+    )
+    assert diff_resp.status_code == 200
+    diff = diff_resp.json()
+    assert diff["total_changes"] == 3
+    assert diff["added_count"] == 1
+    assert diff["changed_count"] == 1
+    assert diff["removed_count"] == 1
+    by_subj = {item["subject"]: item for item in diff["items"]}
+    assert by_subj["CryptBell"]["change_type"] == "CHANGED"
+    assert by_subj["CryptBell"]["before_object"] == "Intact"
+    assert by_subj["CryptBell"]["after_object"] == "Shattered"
+    assert by_subj["IllusionVow"]["change_type"] == "REMOVED"
+    assert by_subj["SecretArchive"]["change_type"] == "ADDED"
+
+    # Paginated dialogue turns filter by character_id with exact total_count
+    turns_resp = await api_client.get(
+        "/api/v1/memory/diff_hero/turns",
+        params={"character_id": "Ilyra", "offset": 1, "limit": 1},
+        headers=hero_headers,
+    )
+    assert turns_resp.status_code == 200
+    t_body = turns_resp.json()
+    assert t_body["total_count"] == 3
+    assert len(t_body["items"]) == 1
+    assert t_body["items"][0]["utterance"] == "Turn two."
+
+    # BOLA check against cross-tenant timeline diff access
+    bola_diff = await api_client.get(
+        "/api/v1/memory/diff_hero/timeline-diff",
+        headers={"X-Player-Token": other_token},
+    )
+    assert bola_diff.status_code == 403

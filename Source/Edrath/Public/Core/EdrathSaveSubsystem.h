@@ -39,6 +39,14 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|SaveSystem|MemorySync")
     bool SyncSaveSnapshotToMemoryCloud(const UEdrathSaveGame* SaveObject = nullptr);
 
+    /** Computes deterministic CRC-32C integrity digest over the serialized save snapshot JSON. */
+    UFUNCTION(BlueprintPure, Category="Edrath|SaveSystem|MemorySync")
+    FString ComputeSaveSnapshotDigest(const UEdrathSaveGame* SaveObject = nullptr) const;
+
+    /** Verifies save bounds (loop day 1..7, pruned count >= 0) and serializable snapshot JSON. */
+    UFUNCTION(BlueprintPure, Category="Edrath|SaveSystem|MemorySync")
+    bool IsSaveSnapshotValid(const UEdrathSaveGame* SaveObject = nullptr) const;
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|SaveSystem|MemorySync")
     bool bAutoSyncSavesToMemoryCloud = false;
 

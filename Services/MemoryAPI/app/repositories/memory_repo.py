@@ -513,3 +513,27 @@ class MemoryRepository:
         summary["telemetry_events_count"] = await self.count_player_telemetry_events(player_id)
         summary["wipe_epoch"] = await self.get_wipe_epoch(player_id)
         return summary
+
+    async def list_turns_paginated(
+        self,
+        player_id: str,
+        character_id: str | None = None,
+        offset: int = 0,
+        limit: int = 25,
+    ) -> tuple[int, list[DialogueTurnRecord]]:
+        count_stmt = (
+            select(func.count())
+            .select_from(DialogueTurnRecord)
+            .where(DialogueTurnRecord.player_id == player_id)
+        )
+        rows_stmt = select(DialogueTurnRecord).where(DialogueTurnRecord.player_id == player_id)
+        if character_id is not None:
+            count_stmt = count_stmt.where(DialogueTurnRecord.character_id == character_id)
+            rows_stmt = rows_stmt.where(DialogueTurnRecord.character_id == character_id)
+
+        total_count = int(await self._db.scalar(count_stmt) or 0)
+        paged_stmt = (
+            rows_stmt.order_by(DialogueTurnRecord.id.asc()).offset(offset).limit(limit)
+        )
+        items = list((await self._db.scalars(paged_stmt)).all())
+        return total_count, items

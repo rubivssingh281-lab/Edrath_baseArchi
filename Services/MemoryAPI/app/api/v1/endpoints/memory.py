@@ -19,6 +19,7 @@ from app.schemas.memory import (
     CampaignImportResponse,
     CharacterContextResponse,
     DialogueTurnCreateRequest,
+    DialogueTurnListResponse,
     DialogueTurnResponse,
     HybridMemoryQueryResponse,
     MemoryResetResponse,
@@ -31,6 +32,7 @@ from app.schemas.memory import (
     SaveSnapshotSyncResponse,
     TemporalGraphEdgeUpsertRequest,
     TemporalGraphEdgeUpsertResponse,
+    TimelineDiffResponse,
     WorldFactResponse,
     WorldFactUpsertRequest,
 )
@@ -223,6 +225,49 @@ async def get_player_memory_summary(
 ) -> PlayerMemorySummaryResponse:
     """Returns O(log N) SQL count metrics and wipe_epoch for a player's cloud save slot."""
     return await service.get_player_memory_summary(player_id)
+
+
+@router.get(
+    "/{player_id}/turns",
+    response_model=DialogueTurnListResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def list_player_dialogue_turns(
+    player_id: VerifiedPlayerId,
+    service: MemorySvc,
+    character_id: Annotated[str | None, Query(min_length=2, max_length=64)] = None,
+    offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 25,
+) -> DialogueTurnListResponse:
+    """Returns paginated chronological dialogue turns optionally filtered by character_id."""
+    safe_char = validate_safe_identifier(character_id, "character_id") if character_id else None
+    return await service.list_paginated_turns(
+        player_id=player_id,
+        character_id=safe_char,
+        offset=offset,
+        limit=limit,
+    )
+
+
+@router.get(
+    "/{player_id}/timeline-diff",
+    response_model=TimelineDiffResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def diff_player_temporal_timeline(
+    player_id: VerifiedPlayerId,
+    service: MemorySvc,
+    from_chapter: Annotated[int, Query(ge=1, le=1000)] = 1,
+    to_chapter: Annotated[int, Query(ge=1, le=1000)] = 2,
+    timeline_state: Annotated[str | None, Query(min_length=2, max_length=48)] = None,
+) -> TimelineDiffResponse:
+    """Audits ADDED/CHANGED/REMOVED knowledge-graph truths between two story chapters."""
+    return await service.compute_timeline_diff(
+        player_id=player_id,
+        from_chapter=from_chapter,
+        to_chapter=to_chapter,
+        timeline_state=timeline_state,
+    )
 
 
 @router.get(

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -364,3 +365,49 @@ class PlayerMemorySummaryResponse(BaseModel):
     historical_graph_edges_count: int
     telemetry_events_count: int
     wipe_epoch: int
+
+
+TimelineChangeKind = Literal["ADDED", "CHANGED", "REMOVED"]
+
+
+class TimelineDiffItem(BaseModel):
+    """Single bi-temporal state delta between two campaign chapters."""
+
+    model_config = ConfigDict(strict=True)
+
+    subject: str
+    predicate: str
+    timeline_state: str
+    change_type: TimelineChangeKind
+    before_object: str | None = None
+    after_object: str | None = None
+    before_summary: str | None = None
+    after_summary: str | None = None
+
+
+class TimelineDiffResponse(BaseModel):
+    """Structured narrative evolution audit between from_chapter and to_chapter."""
+
+    model_config = ConfigDict(strict=True)
+
+    player_id: str
+    from_chapter: int
+    to_chapter: int
+    total_changes: int
+    added_count: int
+    changed_count: int
+    removed_count: int
+    items: list[TimelineDiffItem] = Field(default_factory=list)
+
+
+class DialogueTurnListResponse(BaseModel):
+    """Offset-paginated chronological dialogue history response."""
+
+    model_config = ConfigDict(strict=True)
+
+    player_id: str
+    character_id: str | None
+    total_count: int
+    offset: int
+    limit: int
+    items: list[DialogueTurnResponse] = Field(default_factory=list)

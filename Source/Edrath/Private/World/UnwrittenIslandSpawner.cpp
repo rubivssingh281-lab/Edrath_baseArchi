@@ -8,6 +8,7 @@
 AUnwrittenIslandSpawner::AUnwrittenIslandSpawner()
 {
     PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.bStartWithTickEnabled = false;
     PrimaryActorTick.TickInterval = 0.25f; // 4 Hz spatial culling keeps frame pacing flat
     IslandInstanceComponent = CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(TEXT("IslandInstances"));
     RootComponent = IslandInstanceComponent;
@@ -22,6 +23,35 @@ void AUnwrittenIslandSpawner::BeginPlay()
         CullingReferenceActor = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
     }
     MaterializeUnchosenPossibilities();
+    UpdateTickDormancy();
+}
+
+void AUnwrittenIslandSpawner::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    ClearMaterializedIslands();
+    CachedSortPairs.Empty();
+    Super::EndPlay(EndPlayReason);
+}
+
+void AUnwrittenIslandSpawner::UpdateTickDormancy()
+{
+    SetActorTickEnabled(!MaterializedIslands.IsEmpty());
+}
+
+void AUnwrittenIslandSpawner::ClearMaterializedIslands()
+{
+    for (AActor* IslandActor : SpawnedIslandActors)
+    {
+        if (IslandActor)
+        {
+            IslandActor->Destroy();
+        }
+    }
+    SpawnedIslandActors.Reset();
+    MaterializedIslands.Reset();
+    CachedSortPairs.Reset();
+    bHasLastCullingLocation = false;
+    UpdateTickDormancy();
 }
 
 int32 AUnwrittenIslandSpawner::MaterializeUnchosenPossibilities()
@@ -58,6 +88,7 @@ int32 AUnwrittenIslandSpawner::MaterializeUnchosenPossibilities()
 
     bHasLastCullingLocation = false;
     RefreshDistanceCulling();
+    UpdateTickDormancy();
     return MaterializedIslands.Num();
 }
 

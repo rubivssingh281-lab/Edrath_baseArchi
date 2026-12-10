@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.26.0] - 2026-12-10
+
+### Added & Integrated (Phase 32 Complete Delegate Hygiene, Forensics/Nhal Coupling, Bi-Temporal Timeline-Diff & Save Integrity)
+- **UE5 Lifecycle, Forensics & Regional Polish (`Phase 32`)**:
+  - Added `EndPlay` `RemoveDynamic` delegate cleanup across `AForensicClueActor`, `AAct1BattlefieldLevelScriptActor`, and `ADyingSoldierActor`, eliminating lingering runtime dynamic delegate subscriptions across `Source/Edrath/Private`.
+  - Connected `UEdrathForensicSubsystem::CommitBreakthrough` to `UEdrathMemoryBridgeSubsystem`, auto-marked inspected ledger clues via `UForensicLedgerWidget`, and added `GetAnalyzedClueCount`, `ResetForensicMatrix`, and `UForensicContradictionWidget::GetBreakthroughCompletionRatio`.
+  - Wired `ANhalFactionManager::RestoreNhalCitizen` Twist 3 evidence/telemetry notifications and `ClearSpawnedCompanionEchoes`, and added tick dormancy plus `ClearMaterializedIslands` / `EndPlay` cleanup to `AUnwrittenIslandSpawner`.
+- **Bi-Temporal Timeline Diff & Paginated Dialogue History (`Services/MemoryAPI/` & UE5 Bridge)**:
+  - Added `GET /api/v1/memory/{player_id}/timeline-diff` (`TimelineDiffResponse` classifying `ADDED`, `CHANGED`, and `REMOVED` chapter deltas) and offset-paginated `GET /api/v1/memory/{player_id}/turns` (`DialogueTurnListResponse`) guarded by `VerifiedPlayerId`.
+  - Added `FEdrathTimelineDiffEntry`, `FetchTimelineDiffAsync`/`ParseTimelineDiffJson`, and `UEdrathSaveSubsystem` CRC-32C snapshot integrity checks (`ComputeSaveSnapshotDigest`, `IsSaveSnapshotValid`).
+- **Verification & Static Quality Gates**:
+  - Hardened `Scripts/ValidateProjectIntegrity.ps1` Check #5 across all non-test `.cpp` `AddDynamic`/`AddUniqueDynamic` bindings and added `FEdrathDelegateCleanupForensicsAndTimelineDiffTest` (`51` unique UE automation suites).
+
 ## [0.25.0] - 2026-12-05
 
 ### Added & Integrated (Phase 31 Request-Safe Memory Summary, Telemetry Replay & UE Client Sync)

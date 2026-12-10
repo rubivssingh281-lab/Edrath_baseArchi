@@ -31,6 +31,7 @@ class EDRATH_API AUnwrittenIslandSpawner : public AActor
 public:
     AUnwrittenIslandSpawner();
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void Tick(float DeltaSeconds) override;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Edrath|UnwrittenSea")
@@ -57,10 +58,14 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|UnwrittenSea")
     void RefreshDistanceCulling();
 
+    UFUNCTION(BlueprintCallable, Category="Edrath|UnwrittenSea")
+    void ClearMaterializedIslands();
+
     UFUNCTION(BlueprintPure, Category="Edrath|UnwrittenSea")
     TArray<FUnwrittenIslandInstance> GetMaterializedIslands() const { return MaterializedIslands; }
 
 private:
+    void UpdateTickDormancy();
     UPROPERTY()
     TArray<FUnwrittenIslandInstance> MaterializedIslands;
 

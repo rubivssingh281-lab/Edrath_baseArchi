@@ -218,12 +218,47 @@ struct FEdrathPlayerMemorySummary
     int32 WipeEpoch = 0;
 };
 
+/**
+ * FEdrathTimelineDiffEntry
+ * Single chapter-to-chapter timeline evolution item returned by GET /timeline-diff.
+ */
+USTRUCT(BlueprintType)
+struct FEdrathTimelineDiffEntry
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString Subject;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString Predicate;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString TimelineState = TEXT("PresentTimeline");
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString ChangeType;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString BeforeObject;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString AfterObject;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString BeforeSummary;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|MemoryAPI|Graph")
+    FString AfterSummary;
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnMemoryContextRestoredSignature, FName, CharacterId, bool, bSuccess, const FEdrathRestoredMemoryContext&, Context);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnMemorySyncCompletedSignature, bool, bSuccess, int32, HttpStatusCode, const FString&, OperationName);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnHybridMemoryQueriedSignature, const FString&, QueryText, bool, bSuccess, const TArray<FEdrathHybridMemoryHit>&, Hits);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCampaignExportReceivedSignature, bool, bSuccess, const FString&, ExportJson);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCloudSaveWipedSignature, bool, bSuccess, int32, HttpStatusCode);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnPlayerMemorySummaryReceivedSignature, bool, bSuccess, const FEdrathPlayerMemorySummary&, Summary);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FOnTimelineDiffReceivedSignature, int32, FromChapter, int32, ToChapter, bool, bSuccess, const TArray<FEdrathTimelineDiffEntry>&, DiffEntries);
 
 /**
  * UEdrathMemoryBridgeSubsystem
@@ -323,6 +358,14 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Serialization")
     bool ParsePlayerMemorySummaryJson(const FString& JsonPayload, FEdrathPlayerMemorySummary& OutSummary) const;
 
+    /** Fetches ADDED/CHANGED/REMOVED graph deltas between chapters via GET /api/v1/memory/{player_id}/timeline-diff. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Graph")
+    bool FetchTimelineDiffAsync(int32 FromChapter = 1, int32 ToChapter = 2, const FString& TimelineStateFilter = TEXT(""));
+
+    /** Parses TimelineDiffResponse JSON into structured chapter evolution entries. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|MemoryAPI|Graph")
+    bool ParseTimelineDiffJson(const FString& JsonPayload, TArray<FEdrathTimelineDiffEntry>& OutEntries) const;
+
     /** Builds deterministic strict JSON payload matching FastAPI DialogueTurnCreateRequest. */
     UFUNCTION(BlueprintPure, Category="Edrath|MemoryAPI|Serialization")
     FString BuildTurnRequestJson(
@@ -395,6 +438,9 @@ public:
 
     UPROPERTY(BlueprintAssignable, Category="Edrath|MemoryAPI")
     FOnPlayerMemorySummaryReceivedSignature OnPlayerMemorySummaryReceived;
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|MemoryAPI|Graph")
+    FOnTimelineDiffReceivedSignature OnTimelineDiffReceived;
 
 private:
     TSharedRef<IHttpRequest, ESPMode::ThreadSafe> CreateAuthenticatedRequest(const FString& Verb, const FString& RoutePath) const;
