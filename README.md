@@ -70,6 +70,8 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 28** | **Prometheus RED Metrics, Embedding Cache Telemetry & Versioned Readiness** | `Services/MemoryAPI/app/core/metrics.py`, `app/main.py` (`/metrics`, `/readyz`) | `tests/test_observability.py` (`13 passed`), PR Code Review & Merge |
 | **Phase 29** | **Story/Quest Scanner Parity, HUD Cloud Dialogue/QuickSave UX & Campaign Export/Wipe APIs** | `ADyingSoldierActor`, `APriestCorpseActor`, `AWeddingAltarActor`, `AVillageVotingShrineActor`, `ALastHonestKingMonumentActor`, `AEdrathHUD`, `AEdrathPlayerController`, `GET /export`, `DELETE /{player_id}` | `test_campaign_export_and_atomic_slot_wipe` (`14 passed`), `FEdrathStoryInteractablesAndHudQuickSaveTest` |
 | **Phase 30** | **Remaining Regional Interactables, Campaign Import/Epoch Race Guard & Cloud Portability Bridge** | `ATombSarcophagusActor`, `AMemoryFruitTreeActor`, `AAct1GorgeBridgeActor`, `PlayerSlotEpoch`, `POST /import`, `UEdrathMemoryBridgeSubsystem`, `UEdrathGameInstance` | `test_campaign_import_roundtrip_and_wipe_epoch_race_guard` (`15 passed`), `FEdrathWorldInteractablesAndCloudPortabilityTest` |
+| **Phase 31** | **Request-Safe Memory Summary, Rate Limiting & Crash-Safe Telemetry Spool Replay** | `SlidingWindowRateLimiter`, `GET /summary`, `UEdrathTelemetrySubsystem`, `ABattlefieldWraithCharacter`, `ATimeLoopSettlementManager` | `test_slot_summary_request_id_and_rate_limiter`, `FEdrathTelemetryReplayTickDormancyAndSummaryTest` |
+| **Phase 32** | **Complete Delegate Cleanup, Forensics/Nhal Coupling, Bi-Temporal Timeline-Diff & Save Integrity** | `AForensicClueActor`, `UEdrathForensicSubsystem`, `ANhalFactionManager`, `AUnwrittenIslandSpawner`, `GET /timeline-diff`, `GET /turns`, `UEdrathSaveSubsystem` | `test_timeline_diff_and_paginated_turns_endpoints`, `FEdrathDelegateCleanupForensicsAndTimelineDiffTest` |
 
 ---
 
@@ -1978,3 +1980,19 @@ Completed crash-safe boot-time telemetry replay, UE memory-summary and QuickSave
 | **3** | `feat(ue5-sync): add MemorySummary client parser, QuickSave telemetry auto-dispatch, and settlement loop day helpers` | `FEdrathPlayerMemorySummary`, async fetch/parser, QuickSave telemetry dispatch, settlement-day helpers |
 | **4** | `test(stage9): add automation coverage and CI parity checks` | `FEdrathTelemetryReplayTickDormancyAndSummaryTest`, unique/non-empty automation-suite and MemoryAPI hygiene checks in GitHub Actions |
 | **5** | `docs(stage9): update CHANGELOG, README & MemoryAPI request docs` | `CHANGELOG.md` (`[0.25.0]`), `README.md`, and `Services/MemoryAPI/README.md` |
+
+---
+
+## 21. Stage 10 — Delegate Hygiene, Forensics/Nhal Coupling, Timeline-Diff Audit & Save Integrity (PR Workflow)
+
+Completed full runtime dynamic-delegate `EndPlay` cleanup, Forensics-to-Cloud breakthrough syncing, Nhal/Unwritten Sea lifecycle polish, bi-temporal chapter timeline diff & paginated dialogue history REST APIs, UE5 timeline-diff & CRC-32C save verification, and hardened CI/static validation across **7 sequential commits** on `feature/stage10-delegate-hygiene-forensics-rag-ci`, code-reviewed and merged via Pull Request into `main`:
+
+| Commit # | Conventional Commit Scope | Deliverables |
+| :---: | :--- | :--- |
+| **1** | `fix(lifecycle): add EndPlay RemoveDynamic delegate cleanup to ForensicClue, LevelScript, and DyingSoldier actors` | `AForensicClueActor`, `AAct1BattlefieldLevelScriptActor`, `ADyingSoldierActor` `EndPlay` `RemoveDynamic` unbinding |
+| **2** | `feat(forensics): sync breakthroughs to MemoryBridge, auto-mark analyzed clues in Ledger, and add matrix progress APIs` | `UEdrathForensicSubsystem`, `UForensicLedgerWidget`, `UForensicContradictionWidget` |
+| **3** | `feat(nhal-sea): connect Nhal Twist 3 narrative/telemetry hooks and add UnwrittenIsland tick dormancy & EndPlay cleanup` | `ANhalFactionManager` (`ClearSpawnedCompanionEchoes`, Twist 3 hooks), `AUnwrittenIslandSpawner` dormancy & cleanup |
+| **4** | `feat(memory-api): add bi-temporal timeline-diff audit and paginated dialogue turns endpoints` | `GET /api/v1/memory/{player_id}/timeline-diff`, `GET /api/v1/memory/{player_id}/turns`, `test_timeline_diff_and_paginated_turns_endpoints` |
+| **5** | `feat(memory-bridge): add UE5 timeline-diff client parser and save snapshot CRC-32C integrity validator` | `FEdrathTimelineDiffEntry`, `FetchTimelineDiffAsync`/`ParseTimelineDiffJson`, `UEdrathSaveSubsystem` (`ComputeSaveSnapshotDigest`, `IsSaveSnapshotValid`) |
+| **6** | `test(ci): harden runtime RemoveDynamic validator and add Stage 10 E2E automation tests` | `Scripts/ValidateProjectIntegrity.ps1` Check #5, `FEdrathDelegateCleanupForensicsAndTimelineDiffTest` (`51` unique UE test suites) |
+| **7** | `docs(stage10): update CHANGELOG, README & MemoryAPI timeline-diff docs` | `CHANGELOG.md` (`[0.26.0]`), `README.md`, `Services/MemoryAPI/README.md` |

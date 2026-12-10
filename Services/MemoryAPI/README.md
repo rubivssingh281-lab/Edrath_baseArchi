@@ -30,6 +30,8 @@ docker compose up --build -d
 | `PUT` | `/{player_id}/player-details` | Persist explicit player choices, promises, or identity traits |
 | `PUT` | `/{player_id}/graph-facts` | Upsert a bi-temporal edge without destroying prior chapter history |
 | `GET` | `/{player_id}/query` | Point-in-time (`as_of_chapter`, `timeline_state`) + Hybrid BM25/Vector RRF recall |
+| `GET` | `/{player_id}/timeline-diff` | Audit `ADDED`, `CHANGED`, and `REMOVED` knowledge-graph truths between chapters |
+| `GET` | `/{player_id}/turns` | Paginated chronological dialogue turns optionally filtered by `character_id` |
 | `POST` | `/{player_id}/sync-snapshot` | Atomically sync save-game companion stances, world facts & temporal edges |
 | `POST` | `/{player_id}/session-token` | Issue HMAC-SHA256 `X-Player-Token` scoped strictly to `{player_id}` |
 | `GET` | `/{player_id}/context/{character_id}` | Fetch cross-session restoration packet (relationship, summary, turns, facts, graph edges) |
