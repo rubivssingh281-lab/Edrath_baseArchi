@@ -1,8 +1,11 @@
 #include "World/NhalFactionManager.h"
 #include "BlackClock/BlackClockComponent.h"
 #include "Core/EdrathGameplayTags.h"
+#include "Core/EdrathTelemetrySubsystem.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "Narrative/EdrathNarrativeSubsystem.h"
 
 ANhalFactionManager::ANhalFactionManager()
 {
@@ -59,6 +62,18 @@ int32 ANhalFactionManager::SpawnActiveCompanionEchoes(const TArray<FName>& Compa
     return SpawnedCount;
 }
 
+void ANhalFactionManager::ClearSpawnedCompanionEchoes()
+{
+    for (AActor* EchoActor : SpawnedCompanionEchoes)
+    {
+        if (EchoActor)
+        {
+            EchoActor->Destroy();
+        }
+    }
+    SpawnedCompanionEchoes.Reset();
+}
+
 bool ANhalFactionManager::RestoreNhalCitizen(FName CitizenId)
 {
     if (CitizenId.IsNone() || RestoredCitizens.Contains(CitizenId))
@@ -79,7 +94,24 @@ bool ANhalFactionManager::RestoreNhalCitizen(FName CitizenId)
             }
         }
         LivingVeylFamilyActors.Reset();
+
+        if (GetWorld() && GetWorld()->GetGameInstance())
+        {
+            UGameInstance* GI = GetWorld()->GetGameInstance();
+            if (UEdrathNarrativeSubsystem* Narrative = GI->GetSubsystem<UEdrathNarrativeSubsystem>())
+            {
+                const FText TwistDesc = FText::FromString(
+                    TEXT("Restoring erased citizens in Nhal annihilated their alternate-timeline living families in Veyl."));
+                Narrative->AddOrMutateEvidence(EdrathGameplayTags::Twist3, TwistDesc, true);
+            }
+            if (UEdrathTelemetrySubsystem* Telemetry = GI->GetSubsystem<UEdrathTelemetrySubsystem>())
+            {
+                Telemetry->RecordNarrativeChoice(EdrathGameplayTags::Twist3, TEXT("VeylFamilyErased"));
+            }
+        }
     }
+
+    OnNhalCitizenRestored.Broadcast(CitizenId, RestoredCitizenCount, bTwistThreeTriggered);
     return true;
 }
 
