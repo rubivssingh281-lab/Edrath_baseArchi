@@ -22,6 +22,7 @@ public:
     AForensicClueActor();
 
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Forensics")
     FGameplayTag EvidenceTag;
@@ -79,4 +80,5 @@ private:
 
     bool bHasBeenInspected = false;
     TWeakObjectPtr<UEdrathDualCameraComponent> InspectorCamera;
+    TWeakObjectPtr<UBlackClockComponent> BoundBlackClock;
 };

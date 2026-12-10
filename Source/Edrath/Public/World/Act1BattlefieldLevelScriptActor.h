@@ -33,6 +33,7 @@ public:
     AAct1BattlefieldLevelScriptActor();
 
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Edrath|PreAlpha|Director")
     TObjectPtr<AAct1PreAlphaSliceDirector> SliceDirector;

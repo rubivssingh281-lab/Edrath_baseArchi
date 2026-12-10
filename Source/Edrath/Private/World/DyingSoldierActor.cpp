@@ -47,6 +47,15 @@ void ADyingSoldierActor::BeginPlay()
     }
 }
 
+void ADyingSoldierActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (InteractionSphere)
+    {
+        InteractionSphere->OnComponentBeginOverlap.RemoveDynamic(this, &ADyingSoldierActor::HandleSphereOverlap);
+    }
+    Super::EndPlay(EndPlayReason);
+}
+
 void ADyingSoldierActor::HandleSphereOverlap(
     UPrimitiveComponent* OverlappedComponent,
     AActor* OtherActor,
