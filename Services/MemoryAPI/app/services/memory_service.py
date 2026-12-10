@@ -13,6 +13,7 @@ from app.schemas.memory import (
     CharacterContextResponse,
     CharacterMemoryStateResponse,
     DialogueTurnCreateRequest,
+    DialogueTurnListResponse,
     DialogueTurnResponse,
     HybridMemoryHitResponse,
     HybridMemoryQueryResponse,
@@ -26,6 +27,8 @@ from app.schemas.memory import (
     TemporalGraphEdgeResponse,
     TemporalGraphEdgeUpsertRequest,
     TemporalGraphEdgeUpsertResponse,
+    TimelineDiffItem,
+    TimelineDiffResponse,
     WorldFactResponse,
     WorldFactUpsertRequest,
 )
@@ -476,6 +479,114 @@ class MemoryService:
         return PlayerMemorySummaryResponse(
             player_id=player_id,
             **counts,
+        )
+
+    async def list_paginated_turns(
+        self,
+        player_id: str,
+        character_id: str | None = None,
+        offset: int = 0,
+        limit: int = 25,
+    ) -> DialogueTurnListResponse:
+        total_count, rows = await self._repo.list_turns_paginated(
+            player_id=player_id,
+            character_id=character_id,
+            offset=offset,
+            limit=limit,
+        )
+        return DialogueTurnListResponse(
+            player_id=player_id,
+            character_id=character_id,
+            total_count=total_count,
+            offset=offset,
+            limit=limit,
+            items=[DialogueTurnResponse.model_validate(item) for item in rows],
+        )
+
+    async def compute_timeline_diff(
+        self,
+        player_id: str,
+        from_chapter: int,
+        to_chapter: int,
+        timeline_state: str | None = None,
+    ) -> TimelineDiffResponse:
+        before_edges = await self._repo.list_temporal_edges(
+            player_id=player_id,
+            as_of_chapter=from_chapter,
+            timeline_state=timeline_state,
+            limit=500,
+        )
+        after_edges = await self._repo.list_temporal_edges(
+            player_id=player_id,
+            as_of_chapter=to_chapter,
+            timeline_state=timeline_state,
+            limit=500,
+        )
+
+        before_map = {(e.subject, e.predicate, e.timeline_state): e for e in before_edges}
+        after_map = {(e.subject, e.predicate, e.timeline_state): e for e in after_edges}
+        all_keys = sorted(set(before_map) | set(after_map))
+
+        items: list[TimelineDiffItem] = []
+        added_count = 0
+        changed_count = 0
+        removed_count = 0
+
+        for key in all_keys:
+            subj, pred, t_state = key
+            b_edge = before_map.get(key)
+            a_edge = after_map.get(key)
+            if b_edge is None and a_edge is not None:
+                added_count += 1
+                items.append(
+                    TimelineDiffItem(
+                        subject=subj,
+                        predicate=pred,
+                        timeline_state=t_state,
+                        change_type="ADDED",
+                        after_object=a_edge.object_value,
+                        after_summary=a_edge.fact_summary,
+                    )
+                )
+            elif b_edge is not None and a_edge is None:
+                removed_count += 1
+                items.append(
+                    TimelineDiffItem(
+                        subject=subj,
+                        predicate=pred,
+                        timeline_state=t_state,
+                        change_type="REMOVED",
+                        before_object=b_edge.object_value,
+                        before_summary=b_edge.fact_summary,
+                    )
+                )
+            elif b_edge is not None and a_edge is not None and (
+                b_edge.object_value != a_edge.object_value
+                or b_edge.fact_summary != a_edge.fact_summary
+            ):
+                changed_count += 1
+                items.append(
+                    TimelineDiffItem(
+                        subject=subj,
+                        predicate=pred,
+                        timeline_state=t_state,
+                        change_type="CHANGED",
+                        before_object=b_edge.object_value,
+                        after_object=a_edge.object_value,
+                        before_summary=b_edge.fact_summary,
+                        after_summary=a_edge.fact_summary,
+                    )
+                )
+
+        return TimelineDiffResponse(
+            player_id=player_id,
+            from_chapter=from_chapter,
+            to_chapter=to_chapter,
+            total_changes=len(items),
+            added_count=added_count,
+            changed_count=changed_count,
+            removed_count=removed_count,
+            items=items,
         )
 
 
