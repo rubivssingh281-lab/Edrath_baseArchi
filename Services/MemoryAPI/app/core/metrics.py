@@ -10,6 +10,7 @@ class RuntimeMetrics:
     total_requests: int = 0
     errors_4xx: int = 0
     errors_5xx: int = 0
+    rate_limited_429: int = 0
     total_latency_ms: float = 0.0
     requests_by_status_bucket: dict[str, int] = field(
         default_factory=lambda: {"2xx": 0, "4xx": 0, "5xx": 0}
@@ -23,6 +24,8 @@ class RuntimeMetrics:
         elif 400 <= status_code < 500:
             self.errors_4xx += 1
             self.requests_by_status_bucket["4xx"] += 1
+            if status_code == 429:
+                self.rate_limited_429 += 1
         elif status_code >= 500:
             self.errors_5xx += 1
             self.requests_by_status_bucket["5xx"] += 1

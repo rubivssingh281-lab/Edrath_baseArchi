@@ -21,6 +21,29 @@ from app.core.security import rate_limiter
 from app.schemas.memory import ProblemDetail
 from app.services.hybrid_rag import embed_text_cached
 
+OPENAPI_TAGS: list[dict[str, str]] = [
+    {
+        "name": "Memory",
+        "description": "Character narrative memory ingestion and hybrid RRF recall.",
+    },
+    {
+        "name": "World",
+        "description": "World-state timeline pruning and spatial persistence.",
+    },
+    {
+        "name": "Telemetry",
+        "description": "Client runtime metrics ingestion from UE 5.5+ subsystems.",
+    },
+    {
+        "name": "Health",
+        "description": "Container liveness and async DB readiness probes.",
+    },
+    {
+        "name": "Observability",
+        "description": "Prometheus RED counters and embedding cache metrics.",
+    },
+]
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
@@ -33,6 +56,13 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
+    summary="Persistent hybrid-RAG narrative memory and telemetry API for Edrath.",
+    description=(
+        "Async FastAPI service providing SQLite/PostgreSQL narrative memory persistence, "
+        "BM25 + cosine Reciprocal Rank Fusion (RRF) recall, RFC 9457 error responses, "
+        "and Prometheus runtime telemetry."
+    ),
+    openapi_tags=OPENAPI_TAGS,
     lifespan=lifespan,
 )
 app.add_middleware(GZipMiddleware, minimum_size=512)
@@ -166,6 +196,9 @@ async def prometheus_metrics() -> PlainTextResponse:
         "# HELP edrath_memory_http_errors_5xx_total Total server 5xx errors observed.",
         "# TYPE edrath_memory_http_errors_5xx_total counter",
         f"edrath_memory_http_errors_5xx_total {runtime_metrics.errors_5xx}",
+        "# HELP edrath_memory_http_rate_limited_total Total HTTP 429 rate-limited responses.",
+        "# TYPE edrath_memory_http_rate_limited_total counter",
+        f"edrath_memory_http_rate_limited_total {runtime_metrics.rate_limited_429}",
         "# HELP edrath_memory_http_latency_avg_ms Mean HTTP request latency in milliseconds.",
         "# TYPE edrath_memory_http_latency_avg_ms gauge",
         f"edrath_memory_http_latency_avg_ms {runtime_metrics.avg_latency_ms}",
