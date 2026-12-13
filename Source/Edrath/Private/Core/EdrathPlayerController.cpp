@@ -165,11 +165,14 @@ void AEdrathPlayerController::ProcessMoveInput(const FVector2D& MovementVector)
     }
 
     float BasisYaw = GetControlRotation().Yaw;
-    if (Kael->DualCameraComponent &&
-        Kael->DualCameraComponent->GetCurrentCameraMode() == EEdrathCameraMode::ExteriorBirdsEye)
+    if (Kael->DualCameraComponent)
     {
-        // In isometric exploration, align WASD planar directions to the orbiting exterior camera yaw
-        BasisYaw = Kael->DualCameraComponent->GetExteriorYawDegrees();
+        Kael->DualCameraComponent->WakeCameraTick();
+        if (Kael->DualCameraComponent->GetCurrentCameraMode() == EEdrathCameraMode::ExteriorBirdsEye)
+        {
+            // In isometric exploration, align WASD planar directions to the orbiting exterior camera yaw
+            BasisYaw = Kael->DualCameraComponent->GetExteriorYawDegrees();
+        }
     }
 
     const FRotator PlanarRotation(0.0f, BasisYaw, 0.0f);

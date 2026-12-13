@@ -15,6 +15,7 @@
 UEdrathDualCameraComponent::UEdrathDualCameraComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
+    PrimaryComponentTick.bStartWithTickEnabled = false;
     PrimaryComponentTick.TickGroup = TG_PostPhysics;
 }
 
@@ -48,6 +49,7 @@ void UEdrathDualCameraComponent::InitializeCameraRig(USpringArmComponent* InSpri
     BlendTargetFOV = ExteriorFOV;
     TransitionAlpha = 1.0f;
     bIsBlendingPerspective = false;
+    UpdateTickDormancy();
 }
 
 void UEdrathDualCameraComponent::SetCameraPerspective(EEdrathCameraMode NewMode, AActor* TriggeringVolume)
@@ -150,6 +152,7 @@ void UEdrathDualCameraComponent::SetCameraPerspective(EEdrathCameraMode NewMode,
     }
 
     OnCameraPerspectiveChanged.Broadcast(CurrentMode, TriggeringVolume);
+    WakeCameraTick();
 }
 
 void UEdrathDualCameraComponent::AdjustExteriorZoom(float WheelAxisDelta)
@@ -161,6 +164,7 @@ void UEdrathDualCameraComponent::AdjustExteriorZoom(float WheelAxisDelta)
         {
             BlendTargetArmLength = ExteriorTargetArmLength;
         }
+        WakeCameraTick();
     }
 }
 
@@ -173,6 +177,7 @@ void UEdrathDualCameraComponent::RotateExteriorYaw(float YawDeltaDegrees)
         {
             ExteriorYawDegrees += 360.0f;
         }
+        WakeCameraTick();
     }
 }
 
@@ -186,6 +191,7 @@ void UEdrathDualCameraComponent::SnapExteriorYaw(float AngleStepDegrees)
         {
             ExteriorYawDegrees += 360.0f;
         }
+        WakeCameraTick();
     }
 }
 
@@ -197,6 +203,39 @@ void UEdrathDualCameraComponent::PlayCameraImpulse(float Magnitude, FVector Dire
     }
     const FVector NormDir = Direction.IsNearlyZero() ? FVector(0.0f, 0.0f, -1.0f) : Direction.GetSafeNormal();
     CurrentCameraImpulseOffset += NormDir * Magnitude;
+    WakeCameraTick();
+}
+
+void UEdrathDualCameraComponent::WakeCameraTick()
+{
+    SetComponentTickEnabled(true);
+}
+
+void UEdrathDualCameraComponent::UpdateTickDormancy()
+{
+    if (!SpringArmComp || !CameraComp)
+    {
+        SetComponentTickEnabled(false);
+        return;
+    }
+
+    const bool bInInterior = (CurrentMode == EEdrathCameraMode::InteriorThirdPerson);
+    const bool bMoving = (OwnerCharacter != nullptr && !OwnerCharacter->GetVelocity().IsNearlyZero(5.0f));
+    const FRotator DesiredExteriorRot(ExteriorPitchDegrees + CurrentTerrainPitchDelta, ExteriorYawDegrees, 0.0f);
+    const bool bExteriorSettled = !bInInterior &&
+        FMath::IsNearlyEqual(SpringArmComp->TargetArmLength, ExteriorTargetArmLength, 0.25f) &&
+        SpringArmComp->SocketOffset.Equals(ExteriorSocketOffset, 0.25f) &&
+        FMath::IsNearlyEqual(CameraComp->FieldOfView, ExteriorFOV, 0.1f) &&
+        SpringArmComp->GetRelativeRotation().Equals(DesiredExteriorRot, 0.1f);
+
+    const bool bNeedsTick = bIsBlendingPerspective ||
+        bAligningDoorwayRotation ||
+        !CurrentCameraImpulseOffset.IsNearlyZero(0.1f) ||
+        bInInterior ||
+        bMoving ||
+        !bExteriorSettled;
+
+    SetComponentTickEnabled(bNeedsTick);
 }
 
 void UEdrathDualCameraComponent::UpdateCameraImpulse(float DeltaTime)
@@ -373,4 +412,6 @@ void UEdrathDualCameraComponent::TickComponent(float DeltaTime, ELevelTick TickT
     {
         PerformCameraAntiClippingSweep(SpringArmComp->TargetArmLength);
     }
+
+    UpdateTickDormancy();
 }

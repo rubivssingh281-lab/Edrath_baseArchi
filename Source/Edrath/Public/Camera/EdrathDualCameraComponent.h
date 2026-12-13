@@ -83,6 +83,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Camera|Terrain")
     void SetTerrainSlopeAdaptationEnabled(bool bEnabled) { bEnableTerrainSlopeAdaptation = bEnabled; }
 
+    /** Wakes camera tick temporarily when movement, zoom, or transition inputs begin. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Camera")
+    void WakeCameraTick();
+
     /** Returns whether camera lag is active on the spring arm. */
     UFUNCTION(BlueprintPure, Category="Edrath|Camera|Motion")
     bool IsCameraLagEnabled() const { return bEnableCameraLag; }
@@ -177,6 +181,7 @@ protected:
     float TerrainPitchInterpSpeed = 4.0f;
 
 private:
+    void UpdateTickDormancy();
     void PerformCameraAntiClippingSweep(float DesiredArmLength);
     void UpdateDoorwayQuaternionSlerp(float DeltaTime);
     void UpdateTerrainSlopeAdaptation(float DeltaTime);

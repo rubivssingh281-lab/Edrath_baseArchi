@@ -93,4 +93,7 @@ protected:
     float SuspicionLevel = 10.0f;
     float ForesightAnticipationTimer = 0.0f;
     TWeakObjectPtr<AActor> AssistTargetActor;
+
+private:
+    void UpdateTickDormancy();
 };

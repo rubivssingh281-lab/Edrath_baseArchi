@@ -7,6 +7,7 @@
 AEdrathCompanionAIController::AEdrathCompanionAIController()
 {
     PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.bStartWithTickEnabled = false;
     bWantsPlayerState = false;
 }
 
@@ -33,6 +34,13 @@ void AEdrathCompanionAIController::Tick(float DeltaTime)
             SetBehaviorMode(ECompanionBehaviorMode::FollowingHero);
         }
     }
+
+    UpdateTickDormancy();
+}
+
+void AEdrathCompanionAIController::UpdateTickDormancy()
+{
+    SetActorTickEnabled(ForesightAnticipationTimer > 0.0f);
 }
 
 void AEdrathCompanionAIController::SetBehaviorMode(ECompanionBehaviorMode NewMode)
@@ -71,6 +79,7 @@ void AEdrathCompanionAIController::ReactToForesightWarning(float WarningSeconds)
 {
     ForesightAnticipationTimer = WarningSeconds;
     SetBehaviorMode(ECompanionBehaviorMode::CombatSupport);
+    UpdateTickDormancy();
 }
 
 void AEdrathCompanionAIController::ReactToEnemyPoiseShatter(AActor* StaggeredTarget, float StaggerDuration)
@@ -83,6 +92,7 @@ void AEdrathCompanionAIController::ReactToEnemyPoiseShatter(AActor* StaggeredTar
     AssistTargetActor = StaggeredTarget;
     ForesightAnticipationTimer = FMath::Max(ForesightAnticipationTimer, StaggerDuration);
     SetBehaviorMode(ECompanionBehaviorMode::CombatSupport);
+    UpdateTickDormancy();
 }
 
 void AEdrathCompanionAIController::AdaptFollowBehaviorToWeather(EEdrathWeatherType ActiveWeather, float VisibilityDistance)
