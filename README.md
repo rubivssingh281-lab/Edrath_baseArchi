@@ -72,6 +72,7 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 30** | **Remaining Regional Interactables, Campaign Import/Epoch Race Guard & Cloud Portability Bridge** | `ATombSarcophagusActor`, `AMemoryFruitTreeActor`, `AAct1GorgeBridgeActor`, `PlayerSlotEpoch`, `POST /import`, `UEdrathMemoryBridgeSubsystem`, `UEdrathGameInstance` | `test_campaign_import_roundtrip_and_wipe_epoch_race_guard` (`15 passed`), `FEdrathWorldInteractablesAndCloudPortabilityTest` |
 | **Phase 31** | **Request-Safe Memory Summary, Rate Limiting & Crash-Safe Telemetry Spool Replay** | `SlidingWindowRateLimiter`, `GET /summary`, `UEdrathTelemetrySubsystem`, `ABattlefieldWraithCharacter`, `ATimeLoopSettlementManager` | `test_slot_summary_request_id_and_rate_limiter`, `FEdrathTelemetryReplayTickDormancyAndSummaryTest` |
 | **Phase 32** | **Complete Delegate Cleanup, Forensics/Nhal Coupling, Bi-Temporal Timeline-Diff & Save Integrity** | `AForensicClueActor`, `UEdrathForensicSubsystem`, `ANhalFactionManager`, `AUnwrittenIslandSpawner`, `GET /timeline-diff`, `GET /turns`, `UEdrathSaveSubsystem` | `test_timeline_diff_and_paginated_turns_endpoints`, `FEdrathDelegateCleanupForensicsAndTimelineDiffTest` |
+| **Phase 33** | **GitHub Copilot Customization Stack, Adaptive Tick Dormancy, Audio/Save Refactor & MemoryAPI Typing/Observability** | `.github/instructions/*`, `.github/agents/*`, `.github/prompts/*`, `copilot-setup-steps.yml`, `dependabot.yml`, `UEdrathDualCameraComponent`, `AEdrathCompanionAIController`, `AKaelCharacter`, `Services/MemoryAPI/` | `ValidateProjectIntegrity.ps1` Check #11, `test_openapi_metadata_and_tags_exposed`, `FEdrathDualCameraCompanionDormancyAndAudioTest` |
 
 ---
 
@@ -1996,3 +1997,19 @@ Completed full runtime dynamic-delegate `EndPlay` cleanup, Forensics-to-Cloud br
 | **5** | `feat(memory-bridge): add UE5 timeline-diff client parser and save snapshot CRC-32C integrity validator` | `FEdrathTimelineDiffEntry`, `FetchTimelineDiffAsync`/`ParseTimelineDiffJson`, `UEdrathSaveSubsystem` (`ComputeSaveSnapshotDigest`, `IsSaveSnapshotValid`) |
 | **6** | `test(ci): harden runtime RemoveDynamic validator and add Stage 10 E2E automation tests` | `Scripts/ValidateProjectIntegrity.ps1` Check #5, `FEdrathDelegateCleanupForensicsAndTimelineDiffTest` (`51` unique UE test suites) |
 | **7** | `docs(stage10): update CHANGELOG, README & MemoryAPI timeline-diff docs` | `CHANGELOG.md` (`[0.26.0]`), `README.md`, `Services/MemoryAPI/README.md` |
+
+---
+
+## 22. Stage 11 — GitHub Copilot Customization Stack, Tick Dormancy & Structural Refactors (Direct `main`)
+
+Completed full GitHub Copilot repository customization (`copilot-instructions`, path-scoped `.instructions.md`, `copilot-setup-steps.yml`, custom `.agent.md` profiles, reusable `.prompt.md` templates, and `dependabot.yml`), UE 5.5+ tick dormancy and character/save refactors, MemoryAPI Prometheus `429` + OpenAPI + strict `mypy` improvements, and automated schema/test verification across **7 sequential commits** directly on `main`:
+
+| Commit # | Conventional Commit Scope | Deliverables |
+| :---: | :--- | :--- |
+| **1** | `feat(copilot): upgrade repository instructions and add path-scoped rules` | `.github/copilot-instructions.md` and `.github/instructions/{ue5-cpp,memory-api,hlsl-shaders}.instructions.md` |
+| **2** | `feat(copilot): add coding-agent setup workflow, custom agents, and prompt templates` | `.github/workflows/copilot-setup-steps.yml`, `.github/agents/*.agent.md`, `.github/prompts/*.prompt.md` |
+| **3** | `perf(tick-dormancy): add adaptive tick dormancy to DualCameraComponent and CompanionAIController` | `UEdrathDualCameraComponent`, `AEdrathCompanionAIController`, `AEdrathPlayerController::ProcessMoveInput` |
+| **4** | `refactor(character,save): unify Kael locomotion audio hook and deduplicate player lookup` | `AKaelCharacter::TriggerLocomotionFootstepAudio` & `Landed`, `UEdrathSaveSubsystem::ResolvePlayerKael` |
+| **5** | `feat(memory-api,ci): expose 429 Prometheus metric, OpenAPI tags, strict mypy config, and Dependabot` | `edrath_memory_http_rate_limited_total`, `OPENAPI_TAGS`, `[tool.mypy]`, `app/py.typed`, `.github/dependabot.yml` |
+| **6** | `test(integrity,observability): enforce Copilot instruction schemas and add dormancy/OpenAPI checks` | `ValidateProjectIntegrity.ps1` Check #11, CI YAML schema check, `FEdrathDualCameraCompanionDormancyAndAudioTest` (`52` suites), `test_openapi_metadata_and_tags_exposed` |
+| **7** | `docs(stage11): document Copilot customization stack, update CHANGELOG and README` | `Documentation/Copilot_Workflow_And_Customization_Guide.md`, `CHANGELOG.md` (`[0.27.0]`), `README.md` |

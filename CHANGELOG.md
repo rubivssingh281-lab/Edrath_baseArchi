@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.27.0] - 2026-12-14
+
+### Added & Integrated (Phase 33 GitHub Copilot Customization Stack, Tick Dormancy & MemoryAPI Typing/Observability)
+- **GitHub Copilot Workspace & Automation Stack (`Phase 33`)**:
+  - Expanded `.github/copilot-instructions.md` and added path-scoped `.github/instructions/{ue5-cpp,memory-api,hlsl-shaders}.instructions.md`.
+  - Added `.github/workflows/copilot-setup-steps.yml`, 2 custom Copilot agents (`edrath-architect-reviewer`, `memory-api-engineer`), 3 reusable prompt files (`.github/prompts/*.prompt.md`), and `.github/dependabot.yml`.
+- **UE 5.5+ Runtime & Structural Refactors (`Source/Edrath/`)**:
+  - Added adaptive tick dormancy (`WakeCameraTick` / `UpdateTickDormancy`) to `UEdrathDualCameraComponent` and `AEdrathCompanionAIController`, wired into `AEdrathPlayerController::ProcessMoveInput` and `UEdrathSaveSubsystem::ApplySaveToWorld`.
+  - Unified `AKaelCharacter::TriggerLocomotionFootstepAudio`, hooked `AKaelCharacter::Landed`, and extracted `UEdrathSaveSubsystem::ResolvePlayerKael()`.
+- **MemoryAPI Metrics, OpenAPI Metadata & Typing (`Services/MemoryAPI/`)**:
+  - Added `edrath_memory_http_rate_limited_total` Prometheus metric exposition, `OPENAPI_TAGS` and `summary`/`description` metadata in `app/main.py`, strict `[tool.mypy]` configuration in `pyproject.toml`, and PEP 561 `app/py.typed`.
+- **Verification & Integrity Checks**:
+  - Added Check #11 to `Scripts/ValidateProjectIntegrity.ps1` and `.github/workflows/ue5-syntax-and-test-check.yml` to enforce `.github/copilot-instructions.md` and YAML `applyTo` frontmatter schemas.
+  - Added `FEdrathDualCameraCompanionDormancyAndAudioTest` (`52` unique UE automation suites) and `test_openapi_metadata_and_tags_exposed`.
+
 ## [0.26.0] - 2026-12-10
 
 ### Added & Integrated (Phase 32 Complete Delegate Hygiene, Forensics/Nhal Coupling, Bi-Temporal Timeline-Diff & Save Integrity)
