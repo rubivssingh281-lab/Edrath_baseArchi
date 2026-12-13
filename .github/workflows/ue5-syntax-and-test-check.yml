@@ -62,6 +62,21 @@ jobs:
           test -f Services/MemoryAPI/app/main.py
           ! find Services/MemoryAPI -name '*.db*' | grep -q .
 
+      - name: Validate GitHub Copilot customization schemas
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s .github/copilot-instructions.md
+          python3 -c '
+          import pathlib, re
+          files = sorted(pathlib.Path(".github/instructions").glob("*.instructions.md"))
+          assert files, "Expected at least one .github/instructions/*.instructions.md file."
+          pattern = re.compile(r"\A---\r?\n.*?applyTo:\s*\"[^\"]+\".*?\r?\n---", re.DOTALL)
+          for f in files:
+              assert pattern.match(f.read_text(encoding="utf-8")), f"Missing applyTo frontmatter in {f}"
+          print(f"Verified {len(files)} path-scoped Copilot instruction file(s).")
+          '
+
       - name: Validate Git LFS tracking rules
         shell: bash
         run: |

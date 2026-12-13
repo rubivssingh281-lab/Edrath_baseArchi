@@ -57,5 +57,16 @@ async def test_prometheus_metrics_and_readiness_version(obs_client: AsyncClient)
     assert metrics_resp.headers["content-type"].startswith("text/plain")
     body = metrics_resp.text
     assert "# TYPE edrath_memory_http_requests_total counter" in body
+    assert "# TYPE edrath_memory_http_rate_limited_total counter" in body
     assert "edrath_memory_embedding_cache_hits" in body
     assert "edrath_memory_http_latency_avg_ms" in body
+
+
+async def test_openapi_metadata_and_tags_exposed(obs_client: AsyncClient) -> None:
+    schema_resp = await obs_client.get("/openapi.json")
+    assert schema_resp.status_code == 200
+    payload = schema_resp.json()
+    assert payload["info"]["version"] == settings.app_version
+    assert "hybrid-RAG" in payload["info"]["summary"]
+    tag_names = {tag["name"] for tag in payload.get("tags", [])}
+    assert {"Memory", "World", "Telemetry", "Health", "Observability"} <= tag_names

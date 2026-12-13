@@ -4184,7 +4184,6 @@ bool FEdrathTelemetryReplayTickDormancyAndSummaryTest::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
     FEdrathDelegateCleanupForensicsAndTimelineDiffTest,
     "Edrath.PreAlpha.DelegateCleanupForensicsAndTimelineDiff",
@@ -4307,9 +4306,66 @@ bool FEdrathDelegateCleanupForensicsAndTimelineDiffTest::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathDualCameraCompanionDormancyAndAudioTest,
+    "Edrath.PreAlpha.DualCameraCompanionDormancyAndAudioVerification",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+bool FEdrathDualCameraCompanionDormancyAndAudioTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
 
+    UEdrathGameInstance* GameInstance = NewObject<UEdrathGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->bReplayTelemetrySpoolOnInit = false;
+    GameInstance->Init();
 
+    AKaelCharacter* Kael = TestWorld->SpawnActor<AKaelCharacter>();
+    AEdrathCompanionAIController* CompanionAI = TestWorld->SpawnActor<AEdrathCompanionAIController>();
+    UEdrathAudioSubsystem* Audio = GameInstance->GetSubsystem<UEdrathAudioSubsystem>();
 
+    if (Kael && Kael->DualCameraComponent)
+    {
+        TestFalse(TEXT("DualCameraComponent starts dormant before movement/impulse"),
+            Kael->DualCameraComponent->IsComponentTickEnabled());
+        Kael->DualCameraComponent->WakeCameraTick();
+        TestTrue(TEXT("WakeCameraTick activates DualCameraComponent tick"),
+            Kael->DualCameraComponent->IsComponentTickEnabled());
+        Kael->DualCameraComponent->PlayCameraImpulse(20.0f, FVector::ForwardVector);
+        TestTrue(TEXT("PlayCameraImpulse keeps DualCameraComponent tick awake"),
+            Kael->DualCameraComponent->IsComponentTickEnabled());
+    }
 
+    if (CompanionAI)
+    {
+        TestFalse(TEXT("CompanionAIController starts with dormant tick"),
+            CompanionAI->IsActorTickEnabled());
+        CompanionAI->ReactToForesightWarning(1.5f);
+        TestTrue(TEXT("ReactToForesightWarning wakes CompanionAIController tick"),
+            CompanionAI->IsActorTickEnabled());
+        TestEqual(TEXT("ReactToForesightWarning sets ForesightWarning mode"),
+            CompanionAI->GetBehaviorMode(), ECompanionBehaviorMode::ForesightWarning);
+        CompanionAI->Tick(2.0f);
+        TestFalse(TEXT("CompanionAIController returns to dormant tick after timer elapses"),
+            CompanionAI->IsActorTickEnabled());
+    }
+
+    if (Kael && Audio)
+    {
+        TestTrue(TEXT("TriggerLocomotionFootstepAudio routes to AudioSubsystem"),
+            Kael->TriggerLocomotionFootstepAudio(true, EEdrathLocomotionGait::Sprint, 650.0f));
+        TestTrue(TEXT("Sprint locomotion updates LastFootstepParams volume"),
+            Audio->GetLastFootstepParams().VolumeMultiplier > 0.0f);
+    }
+
+    GameInstance->bFlushTelemetrySpoolOnShutdown = false;
+    GameInstance->Shutdown();
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
 

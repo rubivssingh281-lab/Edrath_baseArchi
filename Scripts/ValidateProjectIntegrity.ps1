@@ -211,6 +211,25 @@ if (Test-Path (Join-Path $ApiRoot "app/main.py")) {
     }
 }
 
+# 11. GitHub Copilot Instructions & Path-Scoped Customization Check
+$CopilotMain = Join-Path $ProjectRoot ".github/copilot-instructions.md"
+if (-not (Test-Path $CopilotMain) -or [string]::IsNullOrWhiteSpace((Get-Content -Raw -Path $CopilotMain))) {
+    Report-Error "Missing or empty .github/copilot-instructions.md"
+} else {
+    $CopilotInstructionFiles = Get-ChildItem -Path (Join-Path $ProjectRoot ".github/instructions") -Filter "*.instructions.md" -ErrorAction SilentlyContinue
+    $InvalidInstructionCount = 0
+    foreach ($InstFile in $CopilotInstructionFiles) {
+        $InstText = Get-Content -Raw -Path $InstFile.FullName
+        if ($InstText -notmatch '(?s)\A---\r?\n.*?applyTo:\s*"[^"]+".*?\r?\n---') {
+            Report-Error "Invalid YAML applyTo frontmatter in Copilot instruction file: $($InstFile.Name)"
+            $InvalidInstructionCount++
+        }
+    }
+    if ($InvalidInstructionCount -eq 0) {
+        Report-Ok "Verified Copilot repo instructions and $($CopilotInstructionFiles.Count) path-scoped .instructions.md file(s)."
+    }
+}
+
 Write-Host "`n==========================================================" -ForegroundColor Cyan
 if ($Failures -eq 0) {
     Write-Host "   INTEGRITY CHECK PASSED (0 ERRORS)                     " -ForegroundColor Green
