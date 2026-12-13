@@ -47,6 +47,16 @@ void AKaelCharacter::BeginPlay()
     }
 }
 
+void AKaelCharacter::Landed(const FHitResult& Hit)
+{
+    Super::Landed(Hit);
+    TriggerLocomotionFootstepAudio(true, EEdrathLocomotionGait::Sprint, 450.0f);
+    if (DualCameraComponent)
+    {
+        DualCameraComponent->WakeCameraTick();
+    }
+}
+
 void AKaelCharacter::ApplyDamage(float DamageAmount)
 {
     CurrentHealth = FMath::Clamp(CurrentHealth - FMath::Max(0.0f, DamageAmount), 0.0f, MaxHealth);
@@ -120,28 +130,43 @@ bool AKaelCharacter::PerformDodge()
     const bool bDodged = EchoCombatComponent && EchoCombatComponent->ExecuteDodgeRoll(0.45f);
     if (bDodged)
     {
-        if (UWorld* World = GetWorld())
-        {
-            if (UGameInstance* GI = World->GetGameInstance())
-            {
-                if (UEdrathAudioSubsystem* Audio = GI->GetSubsystem<UEdrathAudioSubsystem>())
-                {
-                    const EEdrathSurfaceType Surface = TerrainAdaptationComponent
-                        ? TerrainAdaptationComponent->GetCurrentSurfaceType()
-                        : EEdrathSurfaceType::Stone;
-                    const float GroundSpeed = FMath::Max(GetVelocity().Size2D(), 800.0f);
-                    Audio->ProcessLocomotionFootstepAudio(
-                        Surface,
-                        GetActorLocation(),
-                        true,
-                        GroundSpeed,
-                        EEdrathLocomotionGait::DodgeRoll,
-                        World->GetTimeSeconds());
-                }
-            }
-        }
+        TriggerLocomotionFootstepAudio(true, EEdrathLocomotionGait::DodgeRoll, 800.0f);
     }
     return bDodged;
+}
+
+bool AKaelCharacter::TriggerLocomotionFootstepAudio(bool bIsLeftFoot, EEdrathLocomotionGait Gait, float MinGroundSpeed)
+{
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return false;
+    }
+
+    UGameInstance* GI = World->GetGameInstance();
+    if (!GI)
+    {
+        return false;
+    }
+
+    UEdrathAudioSubsystem* Audio = GI->GetSubsystem<UEdrathAudioSubsystem>();
+    if (!Audio)
+    {
+        return false;
+    }
+
+    const EEdrathSurfaceType Surface = TerrainAdaptationComponent
+        ? TerrainAdaptationComponent->GetCurrentSurfaceType()
+        : EEdrathSurfaceType::Stone;
+    const float GroundSpeed = FMath::Max(GetVelocity().Size2D(), MinGroundSpeed);
+    Audio->ProcessLocomotionFootstepAudio(
+        Surface,
+        GetActorLocation(),
+        bIsLeftFoot,
+        GroundSpeed,
+        Gait,
+        World->GetTimeSeconds());
+    return true;
 }
 
 bool AKaelCharacter::PerformParry()

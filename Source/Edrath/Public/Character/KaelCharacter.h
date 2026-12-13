@@ -1,8 +1,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/HitResult.h"
 #include "GameFramework/Character.h"
 #include "Core/EdrathTypes.h"
+#include "Core/EdrathAudioSubsystem.h"
 #include "KaelCharacter.generated.h"
 
 class USpringArmComponent;
@@ -23,6 +25,7 @@ class EDRATH_API AKaelCharacter : public ACharacter
 public:
     AKaelCharacter();
     virtual void BeginPlay() override;
+    virtual void Landed(const FHitResult& Hit) override;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Edrath|Kael")
     TObjectPtr<USpringArmComponent> CameraBoom;
@@ -110,6 +113,9 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="Edrath|Kael")
     bool ActivateBlackClockShift();
+
+    UFUNCTION(BlueprintCallable, Category="Edrath|Kael|Audio")
+    bool TriggerLocomotionFootstepAudio(bool bIsLeftFoot, EEdrathLocomotionGait Gait, float MinGroundSpeed = 0.0f);
 
     UFUNCTION(BlueprintPure, Category="Edrath|Kael")
     UKaelModularRigComponent* GetModularRigComponent() const { return ModularRigComponent; }

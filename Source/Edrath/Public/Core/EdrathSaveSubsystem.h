@@ -62,4 +62,5 @@ private:
 
     void PopulateSaveFromWorld(UEdrathSaveGame* SaveObject);
     void ApplySaveToWorld(const UEdrathSaveGame* SaveObject);
+    AKaelCharacter* ResolvePlayerKael() const;
 };

@@ -1,6 +1,7 @@
 #include "Core/EdrathSaveSubsystem.h"
 #include "Character/KaelCharacter.h"
 #include "BlackClock/BlackClockComponent.h"
+#include "Camera/EdrathDualCameraComponent.h"
 #include "Narrative/EdrathMemoryBridgeSubsystem.h"
 #include "Narrative/EdrathNarrativeSubsystem.h"
 #include "Narrative/EdrathForensicSubsystem.h"
@@ -98,6 +99,12 @@ bool UEdrathSaveSubsystem::LoadGameFromSlot(const FString& SlotName, int32 UserI
     return true;
 }
 
+AKaelCharacter* UEdrathSaveSubsystem::ResolvePlayerKael() const
+{
+    UWorld* World = GetWorld();
+    return World ? Cast<AKaelCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)) : nullptr;
+}
+
 void UEdrathSaveSubsystem::PopulateSaveFromWorld(UEdrathSaveGame* SaveObject)
 {
     if (!SaveObject)
@@ -105,21 +112,17 @@ void UEdrathSaveSubsystem::PopulateSaveFromWorld(UEdrathSaveGame* SaveObject)
         return;
     }
 
-    UWorld* World = GetWorld();
-    if (World)
+    if (AKaelCharacter* Kael = ResolvePlayerKael())
     {
-        if (AKaelCharacter* Kael = Cast<AKaelCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
-        {
-            SaveObject->PlayerWorldPosition = Kael->GetActorLocation();
-            SaveObject->PlayerWorldRotation = Kael->GetActorRotation();
-            SaveObject->PlayerHealth = Kael->CurrentHealth;
-            SaveObject->PlayerMaxHealth = Kael->MaxHealth;
-            SaveObject->CurrentRegion = Kael->CurrentRegion;
+        SaveObject->PlayerWorldPosition = Kael->GetActorLocation();
+        SaveObject->PlayerWorldRotation = Kael->GetActorRotation();
+        SaveObject->PlayerHealth = Kael->CurrentHealth;
+        SaveObject->PlayerMaxHealth = Kael->MaxHealth;
+        SaveObject->CurrentRegion = Kael->CurrentRegion;
 
-            if (Kael->BlackClockComponent)
-            {
-                SaveObject->ClockStability = Kael->BlackClockComponent->GetClockStability();
-            }
+        if (Kael->BlackClockComponent)
+        {
+            SaveObject->ClockStability = Kael->BlackClockComponent->GetClockStability();
         }
     }
 
@@ -159,20 +162,21 @@ void UEdrathSaveSubsystem::ApplySaveToWorld(const UEdrathSaveGame* SaveObject)
         return;
     }
 
-    UWorld* World = GetWorld();
-    if (World)
+    if (AKaelCharacter* Kael = ResolvePlayerKael())
     {
-        if (AKaelCharacter* Kael = Cast<AKaelCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
-        {
-            Kael->SetActorLocationAndRotation(SaveObject->PlayerWorldPosition, SaveObject->PlayerWorldRotation, false, nullptr, ETeleportType::TeleportPhysics);
-            Kael->CurrentHealth = SaveObject->PlayerHealth;
-            Kael->MaxHealth = SaveObject->PlayerMaxHealth;
-            Kael->CurrentRegion = SaveObject->CurrentRegion;
+        Kael->SetActorLocationAndRotation(SaveObject->PlayerWorldPosition, SaveObject->PlayerWorldRotation, false, nullptr, ETeleportType::TeleportPhysics);
+        Kael->CurrentHealth = SaveObject->PlayerHealth;
+        Kael->MaxHealth = SaveObject->PlayerMaxHealth;
+        Kael->CurrentRegion = SaveObject->CurrentRegion;
 
-            if (Kael->BlackClockComponent)
-            {
-                Kael->BlackClockComponent->SetClockStability(SaveObject->ClockStability);
-            }
+        if (Kael->BlackClockComponent)
+        {
+            Kael->BlackClockComponent->SetClockStability(SaveObject->ClockStability);
+        }
+
+        if (Kael->DualCameraComponent)
+        {
+            Kael->DualCameraComponent->WakeCameraTick();
         }
     }
 
