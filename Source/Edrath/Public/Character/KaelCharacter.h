@@ -25,6 +25,7 @@ class EDRATH_API AKaelCharacter : public ACharacter
 public:
     AKaelCharacter();
     virtual void BeginPlay() override;
+    virtual void Tick(float DeltaTime) override;
     virtual void Landed(const FHitResult& Hit) override;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Edrath|Kael")
@@ -96,6 +97,24 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Kael|Attributes")
     void RestoreHealth(float HealAmount);
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Kael|Attributes")
+    float StaminaRegenPerSecond = 24.0f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Kael|Attributes")
+    float StaminaRegenDelaySeconds = 0.85f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Kael|Combat")
+    float ComboChainWindowSeconds = 1.25f;
+
+    UFUNCTION(BlueprintCallable, Category="Edrath|Kael|Attributes")
+    void RestoreStamina(float Amount);
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Kael|Attributes")
+    float GetStaminaRatio() const { return MaxStamina > 0.0f ? FMath::Clamp(CurrentStamina / MaxStamina, 0.0f, 1.0f) : 0.0f; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Kael|Combat")
+    int32 GetCurrentComboStep() const { return CurrentComboStep; }
+
     UFUNCTION(BlueprintCallable, Category="Edrath|Kael|Attributes")
     bool ConsumeStamina(float StaminaAmount);
 
@@ -125,4 +144,12 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Edrath|Kael")
     UKaelInteractionScannerComponent* GetInteractionScannerComponent() const { return InteractionScannerComponent; }
+
+private:
+    void UpdateTickDormancy();
+
+    float TimeSinceStaminaSpend = 10.0f;
+    float StaggerRecoveryTimer = 0.0f;
+    int32 CurrentComboStep = 0;
+    double LastAttackTimestampSeconds = -10.0;
 };

@@ -9,6 +9,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnVisualGhostStrikeRequested, const
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCombatActionStateChanged, ECombatActionState, NewState);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSuccessfulParry);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnEchoGhostSweepHit, AActor*, HitActor, float, DamageDealt);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnMeleeSwordSweepHit, AActor*, HitActor, float, DamageDealt, int32, ComboStep);
 
 UCLASS(ClassGroup=(EdrathBlackClock), meta=(BlueprintSpawnableComponent))
 class EDRATH_API UEdrathEchoCombatComponent : public UActorComponent
@@ -42,8 +43,15 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Combat")
     float DeliverChronalStrikeToTarget(AActor* TargetActor, float BaseDamage, float BasePoiseDamage, bool bIsEchoStrike);
 
+    /** Performs multi-hit sphere sweep trace for live melee sword attacks against enemies in front of Kael. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Combat")
+    int32 PerformMeleeSwordSweep(float BaseDamage, float BasePoiseDamage, int32 ComboStep = 1, float SweepRadius = 75.0f, float ReachDistance = 165.0f);
+
     UFUNCTION(BlueprintPure, Category="Edrath|BlackClock|EchoCombat")
     int32 GetLastGhostHitCount() const { return LastGhostHitCount; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Combat")
+    int32 GetLastMeleeHitCount() const { return LastMeleeHitCount; }
 
     UFUNCTION(BlueprintPure, Category="Edrath|Combat")
     ECombatActionState GetCurrentCombatActionState() const { return CurrentState; }
@@ -72,6 +80,9 @@ public:
     UPROPERTY(BlueprintAssignable, Category="Edrath|BlackClock|EchoCombat")
     FOnEchoGhostSweepHit OnEchoGhostSweepHit;
 
+    UPROPERTY(BlueprintAssignable, Category="Edrath|Combat")
+    FOnMeleeSwordSweepHit OnMeleeSwordSweepHit;
+
 protected:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Combat")
     float DodgeStaminaCost = 15.0f;
@@ -89,6 +100,8 @@ private:
     bool bLastParryWasPerfect = false;
     FEchoActionFrame LastGhostStrike;
     int32 LastGhostHitCount = 0;
+    int32 LastMeleeHitCount = 0;
 
     void SetCombatState(ECombatActionState NewState, float Duration);
+    void UpdateTickDormancy();
 };

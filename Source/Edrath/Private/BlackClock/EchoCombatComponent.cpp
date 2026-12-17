@@ -12,7 +12,13 @@
 UEdrathEchoCombatComponent::UEdrathEchoCombatComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
+    PrimaryComponentTick.bStartWithTickEnabled = false;
     PrimaryComponentTick.TickInterval = 0.0f;
+}
+
+void UEdrathEchoCombatComponent::UpdateTickDormancy()
+{
+    SetComponentTickEnabled(CurrentState != ECombatActionState::Idle);
 }
 
 void UEdrathEchoCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -27,12 +33,14 @@ void UEdrathEchoCombatComponent::TickComponent(float DeltaTime, ELevelTick TickT
             SetCombatState(ECombatActionState::Idle, 0.0f);
         }
     }
+    UpdateTickDormancy();
 }
 
 void UEdrathEchoCombatComponent::SetCombatState(ECombatActionState NewState, float Duration)
 {
     CurrentState = NewState;
     StateTimeRemaining = Duration;
+    UpdateTickDormancy();
 
     if (OnCombatActionStateChanged.IsBound())
     {
@@ -54,17 +62,67 @@ bool UEdrathEchoCombatComponent::ExecuteAttackCombo(int32 ComboIndex, float Base
             return false;
         }
 
-        const FName SectionName = FName(*FString::Printf(TEXT("Slash_Combo_%02d"), FMath::Clamp(ComboIndex, 1, 3)));
+        const int32 ClampedStep = FMath::Clamp(ComboIndex, 1, 3);
+        const float StepDamageMultipliers[3] = { 1.0f, 1.20f, 1.55f };
+        const float StepPoiseDamages[3] = { 25.0f, 35.0f, 55.0f };
+        const float EffectiveDamage = FMath::Max(0.0f, BaseDamage) * StepDamageMultipliers[ClampedStep - 1];
+        const float EffectivePoise = StepPoiseDamages[ClampedStep - 1];
+
+        const FName SectionName = FName(*FString::Printf(TEXT("Slash_Combo_%02d"), ClampedStep));
         if (Kael->BlackClockComponent)
         {
-            Kael->BlackClockComponent->RecordCombatFrame(SectionName, BaseDamage);
+            Kael->BlackClockComponent->RecordCombatFrame(SectionName, EffectiveDamage);
         }
 
         SetCombatState(ECombatActionState::Attacking, 0.45f);
+        PerformMeleeSwordSweep(EffectiveDamage, EffectivePoise, ClampedStep);
         return true;
     }
 
     return false;
+}
+
+int32 UEdrathEchoCombatComponent::PerformMeleeSwordSweep(
+    float BaseDamage,
+    float BasePoiseDamage,
+    int32 ComboStep,
+    float SweepRadius,
+    float ReachDistance)
+{
+    LastMeleeHitCount = 0;
+    AActor* OwnerActor = GetOwner();
+    UWorld* World = GetWorld();
+    if (!OwnerActor || !World)
+    {
+        return 0;
+    }
+
+    const FVector Start = OwnerActor->GetActorLocation();
+    const FVector End = Start + (OwnerActor->GetActorForwardVector() * ReachDistance);
+    TArray<FHitResult> HitResults;
+    const FCollisionShape SweepShape = FCollisionShape::MakeSphere(SweepRadius);
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(EdrathMeleeSwordSweep), false, OwnerActor);
+
+    if (World->SweepMultiByChannel(HitResults, Start, End, FQuat::Identity, ECC_Pawn, SweepShape, Params))
+    {
+        TSet<AActor*> HitActors;
+        for (const FHitResult& Hit : HitResults)
+        {
+            AActor* TargetActor = Hit.GetActor();
+            if (TargetActor && TargetActor != OwnerActor && !HitActors.Contains(TargetActor))
+            {
+                HitActors.Add(TargetActor);
+                const float DamageDealt = DeliverChronalStrikeToTarget(TargetActor, BaseDamage, BasePoiseDamage, false);
+                ++LastMeleeHitCount;
+                if (OnMeleeSwordSweepHit.IsBound())
+                {
+                    OnMeleeSwordSweepHit.Broadcast(TargetActor, DamageDealt, ComboStep);
+                }
+            }
+        }
+    }
+
+    return LastMeleeHitCount;
 }
 
 bool UEdrathEchoCombatComponent::ExecuteDodgeRoll(float InDodgeDuration)

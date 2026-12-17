@@ -16,6 +16,7 @@
 AKaelCharacter::AKaelCharacter()
 {
     PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.bStartWithTickEnabled = false;
     CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
     CameraBoom->SetupAttachment(RootComponent);
     FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
@@ -45,6 +46,44 @@ void AKaelCharacter::BeginPlay()
     {
         TerrainAdaptationComponent->InitializeTerrainAdaptation(this, GetMesh());
     }
+    UpdateTickDormancy();
+}
+
+void AKaelCharacter::UpdateTickDormancy()
+{
+    const bool bNeedsTick = (CurrentStamina < MaxStamina) || bIsStaggered || (CurrentComboStep > 0);
+    SetActorTickEnabled(bNeedsTick);
+}
+
+void AKaelCharacter::Tick(float DeltaTime)
+{
+    Super::Tick(DeltaTime);
+
+    TimeSinceStaminaSpend += DeltaTime;
+    if (CurrentStamina < MaxStamina && TimeSinceStaminaSpend >= StaminaRegenDelaySeconds)
+    {
+        CurrentStamina = FMath::Min(MaxStamina, CurrentStamina + (StaminaRegenPerSecond * DeltaTime));
+    }
+
+    if (bIsStaggered)
+    {
+        StaggerRecoveryTimer -= DeltaTime;
+        if (StaggerRecoveryTimer <= 0.0f)
+        {
+            RestorePoise(MaxPoise);
+        }
+    }
+
+    if (CurrentComboStep > 0 && GetWorld())
+    {
+        const double ElapsedSinceAttack = GetWorld()->GetTimeSeconds() - LastAttackTimestampSeconds;
+        if (ElapsedSinceAttack > ComboChainWindowSeconds)
+        {
+            CurrentComboStep = 0;
+        }
+    }
+
+    UpdateTickDormancy();
 }
 
 void AKaelCharacter::Landed(const FHitResult& Hit)
@@ -79,6 +118,11 @@ bool AKaelCharacter::ApplyPoiseDamage(float PoiseDamageAmount, bool bFromEchoStr
 
                 CurrentPoise = Result.RemainingPoise;
                 bIsStaggered = Result.bPoiseBroken;
+                if (bIsStaggered)
+                {
+                    StaggerRecoveryTimer = FMath::Max(0.5f, Result.StaggerDurationSeconds);
+                }
+                UpdateTickDormancy();
                 return bIsStaggered;
             }
         }
@@ -86,6 +130,11 @@ bool AKaelCharacter::ApplyPoiseDamage(float PoiseDamageAmount, bool bFromEchoStr
 
     CurrentPoise = FMath::Clamp(CurrentPoise - FMath::Max(0.0f, PoiseDamageAmount), 0.0f, MaxPoise);
     bIsStaggered = (CurrentPoise <= 0.0f);
+    if (bIsStaggered)
+    {
+        StaggerRecoveryTimer = 1.1f;
+    }
+    UpdateTickDormancy();
     return bIsStaggered;
 }
 
@@ -95,7 +144,15 @@ void AKaelCharacter::RestorePoise(float Amount)
     if (CurrentPoise > 0.0f)
     {
         bIsStaggered = false;
+        StaggerRecoveryTimer = 0.0f;
     }
+    UpdateTickDormancy();
+}
+
+void AKaelCharacter::RestoreStamina(float Amount)
+{
+    CurrentStamina = FMath::Clamp(CurrentStamina + FMath::Max(0.0f, Amount), 0.0f, MaxStamina);
+    UpdateTickDormancy();
 }
 
 void AKaelCharacter::RestoreHealth(float HealAmount)
@@ -108,6 +165,8 @@ bool AKaelCharacter::ConsumeStamina(float StaminaAmount)
     if (CurrentStamina >= StaminaAmount)
     {
         CurrentStamina -= StaminaAmount;
+        TimeSinceStaminaSpend = 0.0f;
+        UpdateTickDormancy();
         return true;
     }
     return false;
@@ -115,13 +174,28 @@ bool AKaelCharacter::ConsumeStamina(float StaminaAmount)
 
 void AKaelCharacter::PerformPrimaryAttack()
 {
+    const double NowSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+    const bool bWithinComboWindow = (CurrentComboStep > 0) &&
+        ((NowSeconds - LastAttackTimestampSeconds) <= ComboChainWindowSeconds);
+    const int32 NextComboStep = bWithinComboWindow ? ((CurrentComboStep % 3) + 1) : 1;
+
     if (EchoCombatComponent)
     {
-        EchoCombatComponent->ExecuteAttackCombo(1, 35.0f);
+        if (EchoCombatComponent->ExecuteAttackCombo(NextComboStep, 35.0f))
+        {
+            CurrentComboStep = NextComboStep;
+            LastAttackTimestampSeconds = NowSeconds;
+            UpdateTickDormancy();
+        }
     }
     else if (BlackClockComponent)
     {
-        BlackClockComponent->RecordCombatFrame(TEXT("Slash_Combo_01"), 35.0f);
+        CurrentComboStep = NextComboStep;
+        LastAttackTimestampSeconds = NowSeconds;
+        BlackClockComponent->RecordCombatFrame(
+            FName(*FString::Printf(TEXT("Slash_Combo_%02d"), CurrentComboStep)),
+            35.0f);
+        UpdateTickDormancy();
     }
 }
 
