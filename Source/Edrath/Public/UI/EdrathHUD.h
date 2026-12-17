@@ -15,6 +15,9 @@ class UEchoCombatBufferWidget;
 class UForensicContradictionWidget;
 class UEdrathTouchControlsWidget;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnComboChainHUDUpdated, int32, ComboStep, float, ComboWindowRatio);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnBossEncounterHUDUpdated, const FText&, BossName, float, HealthRatio, float, SecondaryRatio);
+
 /**
  * AEdrathHUD manages the viewport UI elements for Edrath:
  * - Spawns and manages the persistent Black Clock status widget.
@@ -82,6 +85,39 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="Edrath|HUD|Combat")
     void TriggerChronalImpactVignette(EEdrathImpactSeverity Severity, float Intensity);
+
+    UFUNCTION(BlueprintCallable, Category="Edrath|HUD|Combat")
+    void UpdateComboChainHUD(int32 ComboStep, float WindowRatio);
+
+    UFUNCTION(BlueprintCallable, Category="Edrath|HUD|Boss")
+    void UpdateBossEncounterHUD(const FText& BossDisplayName, float HealthRatio, float SecondaryRatio, bool bEncounterActive = true);
+
+    UFUNCTION(BlueprintCallable, Category="Edrath|HUD|Boss")
+    void ClearBossEncounterHUD();
+
+    UFUNCTION(BlueprintPure, Category="Edrath|HUD|Combat")
+    int32 GetHUDComboStep() const { return CachedComboStep; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|HUD|Combat")
+    float GetHUDComboWindowRatio() const { return CachedComboWindowRatio; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|HUD|Boss")
+    bool IsBossEncounterHUDActive() const { return bBossEncounterHUDActive; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|HUD|Boss")
+    FText GetHUDBossDisplayName() const { return CachedBossDisplayName; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|HUD|Boss")
+    float GetHUDBossHealthRatio() const { return CachedBossHealthRatio; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|HUD|Boss")
+    float GetHUDBossSecondaryRatio() const { return CachedBossSecondaryRatio; }
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|HUD|Combat")
+    FOnComboChainHUDUpdated OnComboChainHUDUpdated;
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|HUD|Boss")
+    FOnBossEncounterHUDUpdated OnBossEncounterHUDUpdated;
 
     UFUNCTION(BlueprintPure, Category="Edrath|HUD|Combat")
     float GetHUDPoiseRatio() const { return CachedPoiseRatio; }
@@ -188,4 +224,10 @@ private:
     float CachedSporeToxicity = 0.0f;
     EEdrathWeatherType CachedWeatherType = EEdrathWeatherType::ClearChronalSky;
     float LastImpactVignetteIntensity = 0.0f;
+    int32 CachedComboStep = 0;
+    float CachedComboWindowRatio = 0.0f;
+    bool bBossEncounterHUDActive = false;
+    FText CachedBossDisplayName;
+    float CachedBossHealthRatio = 1.0f;
+    float CachedBossSecondaryRatio = 1.0f;
 };

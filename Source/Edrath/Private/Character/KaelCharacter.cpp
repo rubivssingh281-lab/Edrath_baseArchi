@@ -11,7 +11,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "UI/EdrathHUD.h"
 
 AKaelCharacter::AKaelCharacter()
 {
@@ -80,6 +82,13 @@ void AKaelCharacter::Tick(float DeltaTime)
         if (ElapsedSinceAttack > ComboChainWindowSeconds)
         {
             CurrentComboStep = 0;
+            if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+            {
+                if (AEdrathHUD* HUD = Cast<AEdrathHUD>(PC->GetHUD()))
+                {
+                    HUD->UpdateComboChainHUD(0, 0.0f);
+                }
+            }
         }
     }
 
@@ -122,6 +131,13 @@ bool AKaelCharacter::ApplyPoiseDamage(float PoiseDamageAmount, bool bFromEchoStr
                 {
                     StaggerRecoveryTimer = FMath::Max(0.5f, Result.StaggerDurationSeconds);
                 }
+                if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+                {
+                    if (AEdrathHUD* HUD = Cast<AEdrathHUD>(PC->GetHUD()))
+                    {
+                        HUD->UpdatePoiseAndStaggerHUD(CurrentPoise, MaxPoise, bIsStaggered);
+                    }
+                }
                 UpdateTickDormancy();
                 return bIsStaggered;
             }
@@ -134,6 +150,13 @@ bool AKaelCharacter::ApplyPoiseDamage(float PoiseDamageAmount, bool bFromEchoStr
     {
         StaggerRecoveryTimer = 1.1f;
     }
+    if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+    {
+        if (AEdrathHUD* HUD = Cast<AEdrathHUD>(PC->GetHUD()))
+        {
+            HUD->UpdatePoiseAndStaggerHUD(CurrentPoise, MaxPoise, bIsStaggered);
+        }
+    }
     UpdateTickDormancy();
     return bIsStaggered;
 }
@@ -145,6 +168,13 @@ void AKaelCharacter::RestorePoise(float Amount)
     {
         bIsStaggered = false;
         StaggerRecoveryTimer = 0.0f;
+    }
+    if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+    {
+        if (AEdrathHUD* HUD = Cast<AEdrathHUD>(PC->GetHUD()))
+        {
+            HUD->UpdatePoiseAndStaggerHUD(CurrentPoise, MaxPoise, bIsStaggered);
+        }
     }
     UpdateTickDormancy();
 }
@@ -185,6 +215,13 @@ void AKaelCharacter::PerformPrimaryAttack()
         {
             CurrentComboStep = NextComboStep;
             LastAttackTimestampSeconds = NowSeconds;
+            if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+            {
+                if (AEdrathHUD* HUD = Cast<AEdrathHUD>(PC->GetHUD()))
+                {
+                    HUD->UpdateComboChainHUD(CurrentComboStep, 1.0f);
+                }
+            }
             UpdateTickDormancy();
         }
     }

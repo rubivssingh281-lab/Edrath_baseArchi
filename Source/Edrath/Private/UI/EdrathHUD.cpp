@@ -358,3 +358,46 @@ void AEdrathHUD::TriggerChronalImpactVignette(EEdrathImpactSeverity Severity, fl
         bStaggerAlertActive = true;
     }
 }
+
+void AEdrathHUD::UpdateComboChainHUD(int32 ComboStep, float WindowRatio)
+{
+    CachedComboStep = FMath::Clamp(ComboStep, 0, 3);
+    CachedComboWindowRatio = (CachedComboStep > 0) ? FMath::Clamp(WindowRatio, 0.0f, 1.0f) : 0.0f;
+    if (OnComboChainHUDUpdated.IsBound())
+    {
+        OnComboChainHUDUpdated.Broadcast(CachedComboStep, CachedComboWindowRatio);
+    }
+}
+
+void AEdrathHUD::UpdateBossEncounterHUD(
+    const FText& BossDisplayName,
+    float HealthRatio,
+    float SecondaryRatio,
+    bool bEncounterActive)
+{
+    CachedBossDisplayName = BossDisplayName;
+    CachedBossHealthRatio = FMath::Clamp(HealthRatio, 0.0f, 1.0f);
+    CachedBossSecondaryRatio = FMath::Clamp(SecondaryRatio, 0.0f, 1.0f);
+    bBossEncounterHUDActive = bEncounterActive && (CachedBossHealthRatio > 0.0f);
+
+    if (OnBossEncounterHUDUpdated.IsBound())
+    {
+        OnBossEncounterHUDUpdated.Broadcast(
+            CachedBossDisplayName,
+            CachedBossHealthRatio,
+            CachedBossSecondaryRatio);
+    }
+}
+
+void AEdrathHUD::ClearBossEncounterHUD()
+{
+    bBossEncounterHUDActive = false;
+    CachedBossHealthRatio = 0.0f;
+    CachedBossSecondaryRatio = 0.0f;
+    CachedBossDisplayName = FText::GetEmpty();
+
+    if (OnBossEncounterHUDUpdated.IsBound())
+    {
+        OnBossEncounterHUDUpdated.Broadcast(CachedBossDisplayName, 0.0f, 0.0f);
+    }
+}
