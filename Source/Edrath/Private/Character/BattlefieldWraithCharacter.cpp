@@ -13,6 +13,7 @@ ABattlefieldWraithCharacter::ABattlefieldWraithCharacter()
     PrimaryActorTick.bStartWithTickEnabled = false;
 
     CurrentHealth = MaxHealth;
+    CurrentPoise = MaxPoise;
     bIsStaggered = false;
     bIsDefeated = false;
     ActiveTimelinePhase = ETimelineState::PresentTimeline;
@@ -36,6 +37,7 @@ void ABattlefieldWraithCharacter::BeginPlay()
 {
     Super::BeginPlay();
     CurrentHealth = MaxHealth;
+    CurrentPoise = MaxPoise;
 
     if (!BoundDirector.IsValid() && GetWorld())
     {
@@ -89,7 +91,8 @@ void ABattlefieldWraithCharacter::Tick(float DeltaSeconds)
         if (StaggerRemainingTime <= 0.0f)
         {
             bIsStaggered = false;
-            bTimelinePhasedShieldActive = true;
+            CurrentPoise = MaxPoise;
+            bTimelinePhasedShieldActive = (ActiveTimelinePhase == ETimelineState::PresentTimeline);
         }
     }
 
@@ -114,7 +117,11 @@ bool ABattlefieldWraithCharacter::TakeSlashDamage(float InDamage, AActor* Damage
     }
 
     float EffectiveDamage = InDamage * BaseSlashVulnerabilityMultiplier;
-    if (bTimelinePhasedShieldActive && !bIsStaggered)
+    if (bIsStaggered)
+    {
+        EffectiveDamage *= 1.5f;
+    }
+    else if (bTimelinePhasedShieldActive)
     {
         // Shielded wraiths resist 60% of conventional direct slashes
         EffectiveDamage *= 0.4f;
@@ -161,7 +168,7 @@ bool ABattlefieldWraithCharacter::TakeEchoStrikeDamage(float InDamage, AActor* D
 void ABattlefieldWraithCharacter::ApplyTimelinePhaseShift(ETimelineState NewPhase)
 {
     ActiveTimelinePhase = NewPhase;
-    bTimelinePhasedShieldActive = (NewPhase != ETimelineState::MemoryReconstruction);
+    bTimelinePhasedShieldActive = (NewPhase == ETimelineState::PresentTimeline);
 }
 
 void ABattlefieldWraithCharacter::BindToDirector(AAct1PreAlphaSliceDirector* InDirector)
@@ -171,7 +178,7 @@ void ABattlefieldWraithCharacter::BindToDirector(AAct1PreAlphaSliceDirector* InD
 
 float ABattlefieldWraithCharacter::ReceiveChronalHit_Implementation(
     float DamageAmount,
-    float,
+    float PoiseDamage,
     bool bIsEchoStrike,
     AActor* InstigatorActor,
     const FVector&)
@@ -179,10 +186,23 @@ float ABattlefieldWraithCharacter::ReceiveChronalHit_Implementation(
     const float PrevHealth = CurrentHealth;
     if (bIsEchoStrike)
     {
+        CurrentPoise = 0.0f;
         TakeEchoStrikeDamage(DamageAmount, InstigatorActor, 1.2f);
     }
     else
     {
+        if (!bIsStaggered && PoiseDamage > 0.0f)
+        {
+            CurrentPoise = FMath::Max(0.0f, CurrentPoise - PoiseDamage);
+            if (CurrentPoise <= 0.0f)
+            {
+                bIsStaggered = true;
+                bTimelinePhasedShieldActive = false;
+                StaggerRemainingTime = 2.0f;
+                OnWraithStaggered.Broadcast(this, StaggerRemainingTime);
+                UpdateTickDormancy();
+            }
+        }
         TakeSlashDamage(DamageAmount, InstigatorActor);
     }
     return FMath::Max(0.0f, PrevHealth - CurrentHealth);

@@ -7,6 +7,7 @@
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnTimelineStateShifted, ETimelineState, NewState, FVector, Epicenter, float, WaveRadius);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEchoGhostSpawned, const FEchoActionFrame&, EchoFrame);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnClockStabilityChanged, float, CurrentStability, float, MaxStability);
 
 UCLASS(ClassGroup=(EdrathBlackClock), meta=(BlueprintSpawnableComponent))
 class EDRATH_API UBlackClockComponent : public UActorComponent
@@ -22,6 +23,10 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="Edrath|BlackClock")
     bool EnterMemoryReconstruction(FGameplayTag MemoryAnchorTag, FName OriginalMemoryOwnerNPC);
+
+    /** Exits an active Memory Reconstruction sequence and returns the timeline to PresentTimeline. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|BlackClock")
+    bool ExitMemoryReconstruction();
 
     UFUNCTION(BlueprintCallable, Category="Edrath|BlackClock|EchoCombat")
     void RecordCombatFrame(FName MontageSection, float BaseDamage);
@@ -53,11 +58,17 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|BlackClock")
     float GetClockStability() const { return CurrentClockStability; }
 
+    UFUNCTION(BlueprintPure, Category="Edrath|BlackClock")
+    float GetClockStabilityRatio() const { return MaxClockStability > 0.0f ? FMath::Clamp(CurrentClockStability / MaxClockStability, 0.0f, 1.0f) : 0.0f; }
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|BlackClock")
     FOnTimelineStateShifted OnTimelineStateShifted;
 
     UPROPERTY(BlueprintAssignable, Category="Edrath|BlackClock")
     FOnEchoGhostSpawned OnEchoGhostSpawned;
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|BlackClock")
+    FOnClockStabilityChanged OnClockStabilityChanged;
 
 protected:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|BlackClock")

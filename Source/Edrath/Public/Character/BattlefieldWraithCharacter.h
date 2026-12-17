@@ -36,6 +36,12 @@ public:
     float CurrentHealth = 60.0f;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Edrath|Combat|Attributes")
+    float MaxPoise = 60.0f;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Edrath|Combat|Attributes")
+    float CurrentPoise = 60.0f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Edrath|Combat|Attributes")
     float BaseSlashVulnerabilityMultiplier = 1.0f;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Edrath|Combat|Attributes")

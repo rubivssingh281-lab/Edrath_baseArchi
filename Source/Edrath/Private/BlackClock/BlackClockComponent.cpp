@@ -13,6 +13,7 @@
 UBlackClockComponent::UBlackClockComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
+    PrimaryComponentTick.bStartWithTickEnabled = false;
     ActionHistoryBuffer.Reserve(MaxBufferFrames);
 }
 
@@ -28,12 +29,22 @@ void UBlackClockComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
     if (ActiveTimelineState == ETimelineState::PresentTimeline)
     {
+        const float PrevStability = CurrentClockStability;
         CurrentClockStability = FMath::Min(MaxClockStability, CurrentClockStability + StabilityRegenPerSecond * DeltaTime);
+        if (!FMath::IsNearlyEqual(PrevStability, CurrentClockStability))
+        {
+            OnClockStabilityChanged.Broadcast(CurrentClockStability, MaxClockStability);
+        }
         UpdateTickDormancy();
     }
     else if (ActiveTimelineState == ETimelineState::RejectedTimeline)
     {
+        const float PrevStability = CurrentClockStability;
         CurrentClockStability = FMath::Max(0.0f, CurrentClockStability - 2.5f * DeltaTime);
+        if (!FMath::IsNearlyEqual(PrevStability, CurrentClockStability))
+        {
+            OnClockStabilityChanged.Broadcast(CurrentClockStability, MaxClockStability);
+        }
         if (CurrentClockStability <= 0.0f)
         {
             const AKaelCharacter* KaelOwner = Cast<AKaelCharacter>(GetOwner());
@@ -121,6 +132,7 @@ bool UBlackClockComponent::TogglePossibilityShift(EEdrathRegion CurrentRegion)
         }
     }
     UpdateTickDormancy();
+    OnClockStabilityChanged.Broadcast(CurrentClockStability, MaxClockStability);
     OnTimelineStateShifted.Broadcast(ActiveTimelineState, OwnerLoc, PossibilityWaveMaxRadius);
     return true;
 }
@@ -141,7 +153,41 @@ bool UBlackClockComponent::EnterMemoryReconstruction(FGameplayTag MemoryAnchorTa
     {
         HardwareOptimization->OptimizeTimelineMemoryFootprint(ActiveTimelineState);
     }
+    if (UEdrathVisualFXSubsystem* VisualFX = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathVisualFXSubsystem>())
+    {
+        VisualFX->ApplyTimelineStateVFX(ActiveTimelineState);
+    }
+    UpdateTickDormancy();
     OnTimelineStateShifted.Broadcast(ActiveTimelineState, GetOwner() ? GetOwner()->GetActorLocation() : FVector::ZeroVector, PossibilityWaveMaxRadius);
+    return true;
+}
+
+bool UBlackClockComponent::ExitMemoryReconstruction()
+{
+    if (ActiveTimelineState != ETimelineState::MemoryReconstruction)
+    {
+        return false;
+    }
+
+    ActiveTimelineState = ETimelineState::PresentTimeline;
+    if (GetWorld() && GetWorld()->GetGameInstance())
+    {
+        if (UEdrathHardwareOptimizationSubsystem* HardwareOptimization =
+            GetWorld()->GetGameInstance()->GetSubsystem<UEdrathHardwareOptimizationSubsystem>())
+        {
+            HardwareOptimization->OptimizeTimelineMemoryFootprint(ActiveTimelineState);
+        }
+        if (UEdrathVisualFXSubsystem* VisualFX = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathVisualFXSubsystem>())
+        {
+            VisualFX->ApplyTimelineStateVFX(ActiveTimelineState);
+        }
+    }
+
+    UpdateTickDormancy();
+    OnTimelineStateShifted.Broadcast(
+        ActiveTimelineState,
+        GetOwner() ? GetOwner()->GetActorLocation() : FVector::ZeroVector,
+        PossibilityWaveMaxRadius);
     return true;
 }
 
@@ -213,12 +259,14 @@ bool UBlackClockComponent::InterpolateFrameAtTime(float TargetTimestamp, FEchoAc
 void UBlackClockComponent::RestoreStability(float Amount)
 {
     CurrentClockStability = FMath::Clamp(CurrentClockStability + Amount, 0.0f, MaxClockStability);
+    OnClockStabilityChanged.Broadcast(CurrentClockStability, MaxClockStability);
     UpdateTickDormancy();
 }
 
 void UBlackClockComponent::SetClockStability(float NewStability)
 {
     CurrentClockStability = FMath::Clamp(NewStability, 0.0f, MaxClockStability);
+    OnClockStabilityChanged.Broadcast(CurrentClockStability, MaxClockStability);
     UpdateTickDormancy();
 }
 
@@ -236,6 +284,7 @@ bool UBlackClockComponent::TriggerEchoStrike(float SecondsAgo, EEdrathRegion Cur
     }
 
     CurrentClockStability -= EchoStrikeStabilityCost;
+    OnClockStabilityChanged.Broadcast(CurrentClockStability, MaxClockStability);
     UpdateTickDormancy();
 
     if (UGameInstance* GameInstance = GetWorld()->GetGameInstance())
