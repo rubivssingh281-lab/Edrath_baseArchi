@@ -73,6 +73,7 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 31** | **Request-Safe Memory Summary, Rate Limiting & Crash-Safe Telemetry Spool Replay** | `SlidingWindowRateLimiter`, `GET /summary`, `UEdrathTelemetrySubsystem`, `ABattlefieldWraithCharacter`, `ATimeLoopSettlementManager` | `test_slot_summary_request_id_and_rate_limiter`, `FEdrathTelemetryReplayTickDormancyAndSummaryTest` |
 | **Phase 32** | **Complete Delegate Cleanup, Forensics/Nhal Coupling, Bi-Temporal Timeline-Diff & Save Integrity** | `AForensicClueActor`, `UEdrathForensicSubsystem`, `ANhalFactionManager`, `AUnwrittenIslandSpawner`, `GET /timeline-diff`, `GET /turns`, `UEdrathSaveSubsystem` | `test_timeline_diff_and_paginated_turns_endpoints`, `FEdrathDelegateCleanupForensicsAndTimelineDiffTest` |
 | **Phase 33** | **GitHub Copilot Customization Stack, Adaptive Tick Dormancy, Audio/Save Refactor & MemoryAPI Typing/Observability** | `.github/instructions/*`, `.github/agents/*`, `.github/prompts/*`, `copilot-setup-steps.yml`, `dependabot.yml`, `UEdrathDualCameraComponent`, `AEdrathCompanionAIController`, `AKaelCharacter`, `Services/MemoryAPI/` | `ValidateProjectIntegrity.ps1` Check #11, `test_openapi_metadata_and_tags_exposed`, `FEdrathDualCameraCompanionDormancyAndAudioTest` |
+| **Phase 34** | **Chained 3-Hit Melee Sweep, Stamina Regen, Boss Poise Counterplay, Interior Acoustics & Boss/Combo HUD** | `UEdrathEchoCombatComponent`, `AKaelCharacter`, `UBlackClockComponent`, `ABattlefieldWraithCharacter`, `AMaevraPursuerBossCharacter`, `AFirstArchivistBossCharacter`, `AEdrathInteriorTransitionVolume`, `UKaelTerrainAdaptationComponent`, `AEdrathHUD` | `FEdrathStage12CombatBossAndTerrainSystemsTest` (`53` unique suites) |
 
 ---
 
@@ -2013,3 +2014,18 @@ Completed full GitHub Copilot repository customization (`copilot-instructions`, 
 | **5** | `feat(memory-api,ci): expose 429 Prometheus metric, OpenAPI tags, strict mypy config, and Dependabot` | `edrath_memory_http_rate_limited_total`, `OPENAPI_TAGS`, `[tool.mypy]`, `app/py.typed`, `.github/dependabot.yml` |
 | **6** | `test(integrity,observability): enforce Copilot instruction schemas and add dormancy/OpenAPI checks` | `ValidateProjectIntegrity.ps1` Check #11, CI YAML schema check, `FEdrathDualCameraCompanionDormancyAndAudioTest` (`52` suites), `test_openapi_metadata_and_tags_exposed` |
 | **7** | `docs(stage11): document Copilot customization stack, update CHANGELOG and README` | `Documentation/Copilot_Workflow_And_Customization_Guide.md`, `CHANGELOG.md` (`[0.27.0]`), `README.md` |
+
+---
+
+## 23. Stage 12 — Major Gameplay Loop, Boss Counterplay, Terrain IK & HUD Upgrades (Direct `main`)
+
+Upgraded core UE 5.5+ gameplay responsiveness, combat hit detection, boss counterplay depth, world acoustics, and HUD feedback across **6 sequential commits** directly on `main`:
+
+| Commit # | Conventional Commit Scope | Deliverables |
+| :---: | :--- | :--- |
+| **1** | `feat(combat): add 3-step chained attack combo, melee sweep detection, stamina regen, and tick dormancy` | `UEdrathEchoCombatComponent::PerformMeleeSwordSweep`, 3-step combo scaling, `AKaelCharacter` stamina regen & idle dormancy |
+| **2** | `feat(black-clock,enemies): add memory reconstruction exit, stability change events, and Wraith poise counterplay` | `UBlackClockComponent::ExitMemoryReconstruction`, `OnClockStabilityChanged`, `ABattlefieldWraithCharacter` poise break |
+| **3** | `feat(bosses): add poise-shatter tactical windows to Maevra & First Archivist and persist Act 6 defeat evidence` | `AMaevraPursuerBossCharacter::ShieldShattered_Kneeling`, `AFirstArchivistBossCharacter` stagger punish & `StoryAct6FirstArchivistDefeated` |
+| **4** | `feat(world,terrain): sync interior acoustics, gate airborne foot IK, emit surface transitions, and add slope scaling` | `AEdrathInteriorTransitionVolume` audio mode sync, `UKaelTerrainAdaptationComponent` airborne gating & slope speed curve |
+| **5** | `feat(ui,hud): add boss encounter & combo chain HUD tracking with Kael combat sync` | `AEdrathHUD::UpdateComboChainHUD` & `UpdateBossEncounterHUD`, live sync from `AKaelCharacter` |
+| **6** | `test,docs(stage12): add Stage 12 combat/boss/terrain automation suite and update CHANGELOG & README` | `FEdrathStage12CombatBossAndTerrainSystemsTest` (`53` suites), `CHANGELOG.md` (`[0.28.0]`), `README.md` |

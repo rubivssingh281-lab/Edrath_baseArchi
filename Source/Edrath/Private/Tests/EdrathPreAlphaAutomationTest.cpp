@@ -4369,3 +4369,113 @@ bool FEdrathDualCameraCompanionDormancyAndAudioTest::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathStage12CombatBossAndTerrainSystemsTest,
+    "Edrath.Stage12.CombatComboBossCounterplayAndHUDVerification",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathStage12CombatBossAndTerrainSystemsTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UEdrathGameInstance* GameInstance = NewObject<UEdrathGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->bReplayTelemetrySpoolOnInit = false;
+    GameInstance->Init();
+
+    AKaelCharacter* Kael = TestWorld->SpawnActor<AKaelCharacter>();
+    ABattlefieldWraithCharacter* Wraith = TestWorld->SpawnActor<ABattlefieldWraithCharacter>();
+    AMaevraPursuerBossCharacter* Maevra = TestWorld->SpawnActor<AMaevraPursuerBossCharacter>();
+    AFirstArchivistBossCharacter* Archivist = TestWorld->SpawnActor<AFirstArchivistBossCharacter>();
+    AEdrathHUD* HUD = TestWorld->SpawnActor<AEdrathHUD>();
+    AEdrathInteriorTransitionVolume* InteriorVolume = TestWorld->SpawnActor<AEdrathInteriorTransitionVolume>();
+
+    if (Kael && Kael->EchoCombatComponent && Kael->BlackClockComponent)
+    {
+        TestFalse(TEXT("EchoCombatComponent starts with dormant tick"),
+            Kael->EchoCombatComponent->IsComponentTickEnabled());
+
+        Kael->PerformPrimaryAttack();
+        TestEqual(TEXT("First attack advances combo step to 1"), Kael->GetCurrentComboStep(), 1);
+        Kael->EchoCombatComponent->TickComponent(0.5f, ELevelTick::LEVELTICK_All, nullptr);
+        Kael->PerformPrimaryAttack();
+        TestEqual(TEXT("Chained attack advances combo step to 2"), Kael->GetCurrentComboStep(), 2);
+        Kael->EchoCombatComponent->TickComponent(0.5f, ELevelTick::LEVELTICK_All, nullptr);
+        Kael->PerformPrimaryAttack();
+        TestEqual(TEXT("Third chained attack advances combo step to 3"), Kael->GetCurrentComboStep(), 3);
+
+        const float StaminaBeforeRegen = Kael->CurrentStamina;
+        Kael->Tick(1.0f);
+        Kael->Tick(0.5f);
+        TestTrue(TEXT("Kael stamina regenerates after cooldown delay"), Kael->CurrentStamina > StaminaBeforeRegen);
+
+        TestTrue(TEXT("EnterMemoryReconstruction switches to MemoryReconstruction"),
+            Kael->BlackClockComponent->EnterMemoryReconstruction(EdrathGameplayTags::Twist1, TEXT("TestPriest")));
+        TestEqual(TEXT("Timeline state equals MemoryReconstruction"),
+            Kael->BlackClockComponent->GetActiveTimelineState(), ETimelineState::MemoryReconstruction);
+        TestTrue(TEXT("ExitMemoryReconstruction returns to PresentTimeline"),
+            Kael->BlackClockComponent->ExitMemoryReconstruction());
+        TestEqual(TEXT("Timeline state restored to PresentTimeline"),
+            Kael->BlackClockComponent->GetActiveTimelineState(), ETimelineState::PresentTimeline);
+    }
+
+    if (Wraith && Kael && Kael->EchoCombatComponent)
+    {
+        const float WraithStartHP = Wraith->CurrentHealth;
+        Wraith->SetActorLocation(Kael->GetActorLocation() + (Kael->GetActorForwardVector() * 80.0f));
+        const int32 Hits = Kael->EchoCombatComponent->PerformMeleeSwordSweep(35.0f, 70.0f, 3);
+        TestTrue(TEXT("Melee sword sweep connects against forward Wraith"), Hits >= 1);
+        TestTrue(TEXT("Wraith health decreases after melee sweep"), Wraith->CurrentHealth < WraithStartHP);
+        TestTrue(TEXT("Heavy poise sweep staggers Wraith"), Wraith->IsStaggered());
+    }
+
+    if (Maevra && Archivist && Kael && Kael->EchoCombatComponent)
+    {
+        const float MaevraDealt = Kael->EchoCombatComponent->DeliverChronalStrikeToTarget(Maevra, 40.0f, 150.0f, false);
+        TestTrue(TEXT("Maevra takes partial damage prior to poise break"), MaevraDealt > 0.0f);
+        TestEqual(TEXT("Poise shatter above 35% HP places Maevra into ShieldShattered_Kneeling"),
+            Maevra->GetEncounterState(), EMaevraEncounterState::ShieldShattered_Kneeling);
+
+        const float FirstHit = Kael->EchoCombatComponent->DeliverChronalStrikeToTarget(Archivist, 50.0f, 150.0f, false);
+        TestEqual(TEXT("First poise-breaking Archivist strike deals base 50 damage"), FirstHit, 50.0f);
+        TestTrue(TEXT("First Archivist enters staggered punish window"), Archivist->IsStaggered());
+        const float PunishHit = Kael->EchoCombatComponent->DeliverChronalStrikeToTarget(Archivist, 100.0f, 20.0f, false);
+        TestEqual(TEXT("Staggered Archivist takes 1.5x punish multiplier"), PunishHit, 150.0f);
+        Archivist->RecoverArchivistPoise();
+        TestFalse(TEXT("RecoverArchivistPoise clears staggered flag"), Archivist->IsStaggered());
+    }
+
+    if (Kael && Kael->GetTerrainAdaptationComponent())
+    {
+        TestEqual(TEXT("Flat ground slope speed scale is 1.0"),
+            Kael->GetTerrainAdaptationComponent()->GetSlopeMovementSpeedScale(), 1.0f);
+    }
+
+    if (InteriorVolume)
+    {
+        TestEqual(TEXT("Inactive non-time-dilated interior reports 0 simulated days"),
+            InteriorVolume->GetSimulatedElapsedExteriorDays(), 0);
+    }
+
+    if (HUD)
+    {
+        HUD->UpdateComboChainHUD(3, 0.85f);
+        TestEqual(TEXT("HUD records active combo step 3"), HUD->GetHUDComboStep(), 3);
+        HUD->UpdateBossEncounterHUD(FText::FromString(TEXT("The First Archivist")), 0.65f, 0.40f, true);
+        TestTrue(TEXT("HUD activates boss encounter banner"), HUD->IsBossEncounterHUDActive());
+        TestEqual(TEXT("HUD tracks boss health ratio"), HUD->GetHUDBossHealthRatio(), 0.65f);
+        HUD->ClearBossEncounterHUD();
+        TestFalse(TEXT("ClearBossEncounterHUD hides active boss banner"), HUD->IsBossEncounterHUDActive());
+    }
+
+    GameInstance->bFlushTelemetrySpoolOnShutdown = false;
+    GameInstance->Shutdown();
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+

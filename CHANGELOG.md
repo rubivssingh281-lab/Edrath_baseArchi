@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.28.0] - 2026-12-17
+
+### Added & Integrated (Phase 34 Chained Melee Combat, Boss Poise Counterplay, Interior Acoustics & Boss/Combo HUD)
+- **Combat Loop & Stamina Recovery (`AKaelCharacter`, `UEdrathEchoCombatComponent`)**:
+  - Replaced single-hit primary attack with a 3-step chained combo (`1 -> 2 -> 3` escalating damage `1.0x -> 1.2x -> 1.55x` & poise damage), added forward `PerformMeleeSwordSweep` hit detection against `IEdrathChronalCombatInterface` targets, timed stamina regeneration + stagger recovery in `AKaelCharacter::Tick`, and idle tick dormancy across `UEdrathEchoCombatComponent` and `AKaelCharacter`.
+- **Black Clock & Boss Encounter Counterplay (`UBlackClockComponent`, `ABattlefieldWraithCharacter`, `AMaevraPursuerBossCharacter`, `AFirstArchivistBossCharacter`)**:
+  - Added `UBlackClockComponent::ExitMemoryReconstruction()`, VisualFX synchronization during Memory Reconstruction, `GetClockStabilityRatio()`, and `OnClockStabilityChanged` delegates.
+  - Added Wraith poise-shatter counterplay and stagger punish (`1.5x`), wired `MaevraPursuerBossCharacter` poise breaks into `ShieldShattered_Kneeling`, and added `FirstArchivistBossCharacter` poise stagger (`1.5x` punish window) plus `StoryAct6FirstArchivistDefeated` narrative persistence.
+- **Interior Acoustics, Terrain IK & HUD Synchronization (`AEdrathInteriorTransitionVolume`, `UKaelTerrainAdaptationComponent`, `AEdrathHUD`)**:
+  - Integrated `UEdrathAudioSubsystem` interior/exterior acoustic shifts and `GetSimulatedElapsedExteriorDays()`, added airborne `IsFalling()` IK suppression + `OnSurfaceTypeChanged` + `GetSlopeMovementSpeedScale()`, and added `AEdrathHUD` combo chain and boss encounter tracking synced from Kael's combat actions.
+- **Verification**:
+  - Added `FEdrathStage12CombatBossAndTerrainSystemsTest` (`53` unique UE automation suites).
+
 ## [0.27.0] - 2026-12-14
 
 ### Added & Integrated (Phase 33 GitHub Copilot Customization Stack, Tick Dormancy & MemoryAPI Typing/Observability)
