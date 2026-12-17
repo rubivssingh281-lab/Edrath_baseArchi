@@ -53,6 +53,10 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Interior")
     float GetCurrentRoofOpacity() const { return CurrentRoofOpacity; }
 
+    /** Computes live simulated Crown of Winter exterior days elapsed while the player remains inside. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Interior")
+    int32 GetSimulatedElapsedExteriorDays() const;
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|Interior")
     FOnInteriorTransitionStateChanged OnInteriorTransitionStateChanged;
 

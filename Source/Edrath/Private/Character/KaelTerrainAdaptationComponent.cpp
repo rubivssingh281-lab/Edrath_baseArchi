@@ -4,6 +4,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 UKaelTerrainAdaptationComponent::UKaelTerrainAdaptationComponent()
 {
@@ -76,6 +77,18 @@ void UKaelTerrainAdaptationComponent::TickComponent(float DeltaTime, ELevelTick 
         return;
     }
 
+    const UCharacterMovementComponent* MoveComp = CharacterOwner->GetCharacterMovement();
+    bAirborneIKSuppressed = (MoveComp != nullptr) && MoveComp->IsFalling();
+    if (bAirborneIKSuppressed)
+    {
+        CurrentLeftFootOffset = FMath::FInterpTo(CurrentLeftFootOffset, 0.0f, DeltaTime, FootInterpSpeed);
+        CurrentRightFootOffset = FMath::FInterpTo(CurrentRightFootOffset, 0.0f, DeltaTime, FootInterpSpeed);
+        CurrentPelvisOffset = FMath::FInterpTo(CurrentPelvisOffset, 0.0f, DeltaTime, FootInterpSpeed);
+        CurrentLeftFootRotation = FMath::RInterpTo(CurrentLeftFootRotation, FRotator::ZeroRotator, DeltaTime, FootInterpSpeed);
+        CurrentRightFootRotation = FMath::RInterpTo(CurrentRightFootRotation, FRotator::ZeroRotator, DeltaTime, FootInterpSpeed);
+        return;
+    }
+
     float TargetLeftOffset = 0.0f;
     float TargetRightOffset = 0.0f;
     FRotator TargetLeftRot = FRotator::ZeroRotator;
@@ -106,8 +119,23 @@ void UKaelTerrainAdaptationComponent::TickComponent(float DeltaTime, ELevelTick 
         const FHitResult& DominantHit = HitLeft.bBlockingHit ? HitLeft : HitRight;
         if (DominantHit.bBlockingHit)
         {
-            CurrentSurfaceType = TerrainSubsystem->GetSurfaceTypeFromHit(DominantHit);
+            const EEdrathSurfaceType NewSurface = TerrainSubsystem->GetSurfaceTypeFromHit(DominantHit);
+            if (NewSurface != CurrentSurfaceType)
+            {
+                const EEdrathSurfaceType OldSurface = CurrentSurfaceType;
+                CurrentSurfaceType = NewSurface;
+                OnSurfaceTypeChanged.Broadcast(OldSurface, NewSurface);
+            }
             CurrentTerrainInclineDegrees = TerrainSubsystem->CalculateSlopeAngleDegrees(DominantHit.ImpactNormal);
         }
     }
+}
+
+float UKaelTerrainAdaptationComponent::GetSlopeMovementSpeedScale() const
+{
+    if (bAirborneIKSuppressed)
+    {
+        return 1.0f;
+    }
+    return FMath::GetMappedRangeValueClamped(FVector2D(10.0f, 45.0f), FVector2D(1.0f, 0.75f), CurrentTerrainInclineDegrees);
 }

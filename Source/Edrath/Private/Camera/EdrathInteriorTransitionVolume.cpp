@@ -1,5 +1,6 @@
 #include "Camera/EdrathInteriorTransitionVolume.h"
 #include "Camera/EdrathDualCameraComponent.h"
+#include "Core/EdrathAudioSubsystem.h"
 #include "Components/BoxComponent.h"
 #include "Components/ArrowComponent.h"
 #include "Components/MeshComponent.h"
@@ -76,7 +77,7 @@ void AEdrathInteriorTransitionVolume::CacheRoofMeshes()
 void AEdrathInteriorTransitionVolume::OnInteriorOverlapBegin(UPrimitiveComponent*, AActor* OtherActor, UPrimitiveComponent*,
     int32, bool, const FHitResult&)
 {
-    if (!OtherActor)
+    if (!OtherActor || bPlayerInside)
     {
         return;
     }
@@ -86,6 +87,14 @@ void AEdrathInteriorTransitionVolume::OnInteriorOverlapBegin(UPrimitiveComponent
         bPlayerInside = true;
         DualCamera->SetCameraPerspective(EEdrathCameraMode::InteriorThirdPerson, this);
         InteriorEntryTimestampSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+
+        if (GetWorld() && GetWorld()->GetGameInstance())
+        {
+            if (UEdrathAudioSubsystem* Audio = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathAudioSubsystem>())
+            {
+                Audio->SetCameraPerspectiveAudioMode(EEdrathCameraMode::InteriorThirdPerson);
+            }
+        }
 
         // Initiate smooth dithered roof fade-out
         TargetRoofOpacity = 0.0f;
@@ -98,7 +107,7 @@ void AEdrathInteriorTransitionVolume::OnInteriorOverlapBegin(UPrimitiveComponent
 
 void AEdrathInteriorTransitionVolume::OnInteriorOverlapEnd(UPrimitiveComponent*, AActor* OtherActor, UPrimitiveComponent*, int32)
 {
-    if (!OtherActor)
+    if (!OtherActor || !bPlayerInside)
     {
         return;
     }
@@ -121,19 +130,39 @@ void AEdrathInteriorTransitionVolume::OnInteriorOverlapEnd(UPrimitiveComponent*,
         bIsFadingRoof = true;
         SetActorTickEnabled(true);
 
-        // Crown of Winter Simulated Exterior Time Advancement
-        if (bIsCrownOfWinterTimeDilatedInterior && GetWorld() && GetWorld()->GetGameInstance())
+        if (GetWorld() && GetWorld()->GetGameInstance())
         {
-            const double SecondsSpentInside = FMath::Max(0.0, GetWorld()->GetTimeSeconds() - InteriorEntryTimestampSeconds);
-            const int32 ExteriorDays = FMath::RoundToInt(SecondsSpentInside * SimulatedDaysPerInteriorSecond);
-            if (UEdrathNarrativeSubsystem* Narrative = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathNarrativeSubsystem>())
+            if (UEdrathAudioSubsystem* Audio = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathAudioSubsystem>())
             {
-                Narrative->AdvanceExteriorTimeDays(ExteriorDays);
+                Audio->SetCameraPerspectiveAudioMode(EEdrathCameraMode::ExteriorBirdsEye);
+            }
+
+            // Crown of Winter Simulated Exterior Time Advancement
+            if (bIsCrownOfWinterTimeDilatedInterior)
+            {
+                const int32 ExteriorDays = GetSimulatedElapsedExteriorDays();
+                if (ExteriorDays > 0)
+                {
+                    if (UEdrathNarrativeSubsystem* Narrative = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathNarrativeSubsystem>())
+                    {
+                        Narrative->AdvanceExteriorTimeDays(ExteriorDays);
+                    }
+                }
             }
         }
 
         OnInteriorTransitionStateChanged.Broadcast(false, this);
     }
+}
+
+int32 AEdrathInteriorTransitionVolume::GetSimulatedElapsedExteriorDays() const
+{
+    if (!bIsCrownOfWinterTimeDilatedInterior || !GetWorld())
+    {
+        return 0;
+    }
+    const double SecondsSpentInside = FMath::Max(0.0, GetWorld()->GetTimeSeconds() - InteriorEntryTimestampSeconds);
+    return FMath::RoundToInt(SecondsSpentInside * SimulatedDaysPerInteriorSecond);
 }
 
 void AEdrathInteriorTransitionVolume::ApplyRoofMaterialOpacity(float Opacity)

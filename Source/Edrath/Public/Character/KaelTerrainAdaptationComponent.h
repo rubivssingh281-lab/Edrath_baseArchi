@@ -9,6 +9,8 @@
 class ACharacter;
 class USkeletalMeshComponent;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnKaelSurfaceTypeChanged, EEdrathSurfaceType, OldSurfaceType, EEdrathSurfaceType, NewSurfaceType);
+
 /**
  * UKaelTerrainAdaptationComponent
  * Provides real-time foot IK raycasting against landscape and architectural geometry,
@@ -58,6 +60,17 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Character|TerrainIK")
     float GetTerrainInclineDegrees() const { return CurrentTerrainInclineDegrees; }
 
+    /** Computes deterministic traversal speed scale across steep inclines (1.0 flat -> 0.75 steep slope). */
+    UFUNCTION(BlueprintPure, Category="Edrath|Character|TerrainIK")
+    float GetSlopeMovementSpeedScale() const;
+
+    /** Returns true when foot IK offsets are suppressed because the character is airborne/falling. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Character|TerrainIK")
+    bool IsFootIKSuppressedByAirborne() const { return bAirborneIKSuppressed; }
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|Character|TerrainIK")
+    FOnKaelSurfaceTypeChanged OnSurfaceTypeChanged;
+
 protected:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Character|TerrainIK|Settings")
     bool bEnableFootIK = true;
@@ -97,4 +110,5 @@ private:
 
     EEdrathSurfaceType CurrentSurfaceType = EEdrathSurfaceType::Default;
     float CurrentTerrainInclineDegrees = 0.0f;
+    bool bAirborneIKSuppressed = false;
 };
