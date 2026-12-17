@@ -2,7 +2,9 @@
 #include "BlackClock/EdrathCombatFeedbackSubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Core/EdrathGameplayTags.h"
 #include "Core/EdrathTelemetrySubsystem.h"
+#include "Narrative/EdrathNarrativeSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 
@@ -22,7 +24,17 @@ void AFirstArchivistBossCharacter::BeginPlay()
     Super::BeginPlay();
     CurrentHealth = MaxHealth;
     ShieldStability = 100.0f;
+    CurrentPoise = MaxPoise;
+    bIsStaggered = false;
+    StaggerExpireTimestampSeconds = -1.0;
     CurrentPhase = EArchivistBossPhase::Phase1_EchoProjection;
+}
+
+void AFirstArchivistBossCharacter::RecoverArchivistPoise()
+{
+    CurrentPoise = MaxPoise;
+    bIsStaggered = false;
+    StaggerExpireTimestampSeconds = -1.0;
 }
 
 float AFirstArchivistBossCharacter::ApplyBossDamage(float DamageAmount, bool bIsEchoStrike)
@@ -102,10 +114,18 @@ void AFirstArchivistBossCharacter::AdvancePhase(EArchivistBossPhase NewPhase)
         else if (CurrentPhase == EArchivistBossPhase::Defeated)
         {
             CurrentHealth = 0.0f;
+            bIsStaggered = false;
             if (const UWorld* World = GetWorld())
             {
                 if (UGameInstance* GI = World->GetGameInstance())
                 {
+                    if (UEdrathNarrativeSubsystem* Narrative = GI->GetSubsystem<UEdrathNarrativeSubsystem>())
+                    {
+                        Narrative->AddOrMutateEvidence(
+                            EdrathGameplayTags::StoryAct6FirstArchivistDefeated,
+                            FText::FromString(TEXT("The First Archivist defeated atop the Unwritten Sea.")),
+                            true);
+                    }
                     if (UEdrathTelemetrySubsystem* Telemetry = GI->GetSubsystem<UEdrathTelemetrySubsystem>())
                     {
                         Telemetry->RecordBreadcrumb(TEXT("BossEncounter"), TEXT("First Archivist defeated."));
@@ -120,10 +140,65 @@ void AFirstArchivistBossCharacter::AdvancePhase(EArchivistBossPhase NewPhase)
 
 float AFirstArchivistBossCharacter::ReceiveChronalHit_Implementation(
     float DamageAmount,
-    float,
+    float PoiseDamage,
     bool bIsEchoStrike,
     AActor*,
     const FVector&)
 {
-    return ApplyBossDamage(DamageAmount, bIsEchoStrike);
+    if (CurrentPhase == EArchivistBossPhase::Defeated)
+    {
+        return 0.0f;
+    }
+
+    const double NowSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+    if (bIsStaggered && StaggerExpireTimestampSeconds >= 0.0 && NowSeconds > StaggerExpireTimestampSeconds)
+    {
+        RecoverArchivistPoise();
+    }
+
+    const bool bApplyStaggerBonus = bIsStaggered && !IsShieldActive();
+    const float EffectiveDamage = bApplyStaggerBonus ? (DamageAmount * 1.5f) : DamageAmount;
+    const float AppliedDamage = ApplyBossDamage(EffectiveDamage, bIsEchoStrike);
+
+    if (!IsShieldActive() && !bIsStaggered && PoiseDamage > 0.0f && CurrentPhase != EArchivistBossPhase::Defeated)
+    {
+        bool bJustBroke = false;
+        float StaggerDuration = 2.0f;
+        if (UWorld* World = GetWorld())
+        {
+            if (UGameInstance* GI = World->GetGameInstance())
+            {
+                if (UEdrathCombatFeedbackSubsystem* Feedback = GI->GetSubsystem<UEdrathCombatFeedbackSubsystem>())
+                {
+                    const FEdrathPoiseEvaluationResult PoiseResult = Feedback->EvaluatePoiseBreak(
+                        CurrentPoise, PoiseDamage, false, bIsEchoStrike, static_cast<float>(NowSeconds));
+                    CurrentPoise = PoiseResult.RemainingPoise;
+                    bJustBroke = PoiseResult.bPoiseBroken;
+                    if (bJustBroke)
+                    {
+                        StaggerDuration = FMath::Max(1.0f, PoiseResult.StaggerDurationSeconds);
+                    }
+                }
+                else
+                {
+                    CurrentPoise = FMath::Max(0.0f, CurrentPoise - PoiseDamage);
+                    bJustBroke = (CurrentPoise <= 0.0f);
+                }
+            }
+        }
+        else
+        {
+            CurrentPoise = FMath::Max(0.0f, CurrentPoise - PoiseDamage);
+            bJustBroke = (CurrentPoise <= 0.0f);
+        }
+
+        if (bJustBroke)
+        {
+            bIsStaggered = true;
+            StaggerExpireTimestampSeconds = NowSeconds + StaggerDuration;
+            OnArchivistStaggered.Broadcast(StaggerDuration);
+        }
+    }
+
+    return AppliedDamage;
 }

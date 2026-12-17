@@ -47,7 +47,11 @@ float AMaevraPursuerBossCharacter::ReceiveChronalHit_Implementation(
 
     // Echo Strikes bypass and fracture Maevra's alchemical potion barrier cleanly
     float EffectiveDamage = FMath::Max(0.0f, DamageAmount);
-    if (bAlchemicalBarrierActive)
+    if (EncounterState == EMaevraEncounterState::ShieldShattered_Kneeling)
+    {
+        EffectiveDamage *= 1.5f;
+    }
+    else if (bAlchemicalBarrierActive)
     {
         if (bIsEchoStrike)
         {
@@ -61,6 +65,7 @@ float AMaevraPursuerBossCharacter::ReceiveChronalHit_Implementation(
     }
 
     // Evaluate poise shatter via combat feedback subsystem if running in a live GameInstance
+    bool bPoiseJustBroken = false;
     if (UWorld* World = GetWorld())
     {
         if (UGameInstance* GI = World->GetGameInstance())
@@ -73,11 +78,17 @@ float AMaevraPursuerBossCharacter::ReceiveChronalHit_Implementation(
                 if (PoiseResult.bPoiseBroken)
                 {
                     bAlchemicalBarrierActive = false;
+                    bPoiseJustBroken = true;
                 }
             }
             else
             {
                 CurrentPoise = FMath::Max(0.0f, CurrentPoise - FMath::Max(0.0f, PoiseDamage));
+                if (CurrentPoise <= 0.0f)
+                {
+                    bAlchemicalBarrierActive = false;
+                    bPoiseJustBroken = true;
+                }
             }
         }
     }
@@ -90,13 +101,29 @@ float AMaevraPursuerBossCharacter::ReceiveChronalHit_Implementation(
     {
         DefeatMaevra();
     }
-    else if (Ratio <= 0.35f && EncounterState == EMaevraEncounterState::HostilePursuer)
+    else if (Ratio <= 0.35f &&
+             (EncounterState == EMaevraEncounterState::HostilePursuer ||
+              EncounterState == EMaevraEncounterState::ShieldShattered_Kneeling))
     {
         // Kneel and offer the Black Clock marriage restoration pact
         TransitionEncounterState(EMaevraEncounterState::ClockBargainOffered);
     }
+    else if (bPoiseJustBroken && EncounterState == EMaevraEncounterState::HostilePursuer)
+    {
+        TransitionEncounterState(EMaevraEncounterState::ShieldShattered_Kneeling);
+    }
 
     return AppliedDamage;
+}
+
+void AMaevraPursuerBossCharacter::RecoverFromPoiseShatter()
+{
+    if (EncounterState == EMaevraEncounterState::ShieldShattered_Kneeling)
+    {
+        CurrentPoise = MaxPoise;
+        bAlchemicalBarrierActive = true;
+        TransitionEncounterState(EMaevraEncounterState::HostilePursuer);
+    }
 }
 
 bool AMaevraPursuerBossCharacter::RecruitMaevraViaClockBargain(AActor* Recruiter)

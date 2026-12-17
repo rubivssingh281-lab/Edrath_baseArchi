@@ -69,6 +69,13 @@ public:
     float GetHealthRatio() const { return MaxHealth > 0.0f ? (CurrentHealth / MaxHealth) : 0.0f; }
 
     UFUNCTION(BlueprintPure, Category="Edrath|Act2|Boss")
+    float GetPoiseRatio() const { return MaxPoise > 0.0f ? FMath::Clamp(CurrentPoise / MaxPoise, 0.0f, 1.0f) : 0.0f; }
+
+    /** Restores Maevra's barrier and poise if she recovers from a stagger window into combat. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Act2|Boss")
+    void RecoverFromPoiseShatter();
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Act2|Boss")
     bool IsRecruited() const { return EncounterState == EMaevraEncounterState::RecruitedAlly; }
 
     // IEdrathChronalCombatInterface

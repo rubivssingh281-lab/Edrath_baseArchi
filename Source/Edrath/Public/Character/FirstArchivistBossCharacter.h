@@ -19,6 +19,7 @@ enum class EArchivistBossPhase : uint8
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnArchivistPhaseChangedSignature, EArchivistBossPhase, NewPhase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnArchivistShieldBrokenSignature);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnArchivistStaggeredSignature, float, StaggerDurationSeconds);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnArchivistDefeatedEventSignature);
 
 /**
@@ -50,6 +51,15 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Edrath|Boss")
     float ShieldStability = 100.0f;
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Boss")
+    float MaxPoise = 120.0f;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Edrath|Boss")
+    float CurrentPoise = 120.0f;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Edrath|Boss")
+    bool bIsStaggered = false;
+
     /** Applies incoming damage, accounting for active timeline shield immunity during Phase 2. */
     UFUNCTION(BlueprintCallable, Category="Edrath|Boss")
     float ApplyBossDamage(float DamageAmount, bool bIsEchoStrike);
@@ -58,11 +68,24 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Boss")
     bool ShatterCrystallineShield(float StaggerValue);
 
+    /** Restores First Archivist poise after a stagger punish window closes. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Boss")
+    void RecoverArchivistPoise();
+
     UFUNCTION(BlueprintPure, Category="Edrath|Boss")
     EArchivistBossPhase GetCurrentPhase() const { return CurrentPhase; }
 
     UFUNCTION(BlueprintPure, Category="Edrath|Boss")
     float GetHealthRatio() const { return MaxHealth > 0.0f ? (CurrentHealth / MaxHealth) : 0.0f; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Boss")
+    float GetShieldStabilityRatio() const { return FMath::Clamp(ShieldStability / 100.0f, 0.0f, 1.0f); }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Boss")
+    float GetPoiseRatio() const { return MaxPoise > 0.0f ? FMath::Clamp(CurrentPoise / MaxPoise, 0.0f, 1.0f) : 0.0f; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Boss")
+    bool IsStaggered() const { return bIsStaggered; }
 
     UFUNCTION(BlueprintPure, Category="Edrath|Boss")
     bool IsShieldActive() const { return CurrentPhase == EArchivistBossPhase::Phase2_CrystallineShield && ShieldStability > 0.0f; }
@@ -80,6 +103,9 @@ public:
     FOnArchivistShieldBrokenSignature OnShieldBroken;
 
     UPROPERTY(BlueprintAssignable, Category="Edrath|Boss")
+    FOnArchivistStaggeredSignature OnArchivistStaggered;
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|Boss")
     FOnArchivistDefeatedEventSignature OnBossDefeated;
 
 protected:
@@ -88,4 +114,5 @@ protected:
 
 private:
     EArchivistBossPhase CurrentPhase = EArchivistBossPhase::Phase1_EchoProjection;
+    double StaggerExpireTimestampSeconds = -1.0;
 };
