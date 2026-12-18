@@ -91,6 +91,7 @@ protected:
 
 private:
     void UpdateTickDormancy();
+    void SyncTimelineSubsystems() const;
 
     ETimelineState ActiveTimelineState = ETimelineState::PresentTimeline;
     TArray<FEchoActionFrame> ActionHistoryBuffer;

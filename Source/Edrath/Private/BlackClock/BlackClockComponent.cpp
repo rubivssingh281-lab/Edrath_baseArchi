@@ -2,6 +2,7 @@
 #include "BlackClock/EchoCombatComponent.h"
 #include "BlackClock/PossibilityShiftActor.h"
 #include "Character/KaelCharacter.h"
+#include "Core/EdrathAudioSubsystem.h"
 #include "Core/EdrathHardwareOptimizationSubsystem.h"
 #include "Core/EdrathTelemetrySubsystem.h"
 #include "Core/EdrathVisualFXSubsystem.h"
@@ -15,6 +16,33 @@ UBlackClockComponent::UBlackClockComponent()
     PrimaryComponentTick.bCanEverTick = true;
     PrimaryComponentTick.bStartWithTickEnabled = false;
     ActionHistoryBuffer.Reserve(MaxBufferFrames);
+}
+
+void UBlackClockComponent::SyncTimelineSubsystems() const
+{
+    const UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    if (UGameInstance* GameInstance = World->GetGameInstance())
+    {
+        if (UEdrathHardwareOptimizationSubsystem* HardwareOptimization =
+            GameInstance->GetSubsystem<UEdrathHardwareOptimizationSubsystem>())
+        {
+            HardwareOptimization->OptimizeTimelineMemoryFootprint(ActiveTimelineState);
+        }
+        if (UEdrathVisualFXSubsystem* VisualFX = GameInstance->GetSubsystem<UEdrathVisualFXSubsystem>())
+        {
+            VisualFX->ApplyTimelineStateVFX(ActiveTimelineState);
+            VisualFX->UpdateClockInstabilityDesaturation(GetClockStabilityRatio());
+        }
+        if (UEdrathAudioSubsystem* Audio = GameInstance->GetSubsystem<UEdrathAudioSubsystem>())
+        {
+            Audio->HandleTimelineStateAudioShift(ActiveTimelineState);
+        }
+    }
 }
 
 void UBlackClockComponent::UpdateTickDormancy()
@@ -85,19 +113,7 @@ bool UBlackClockComponent::TogglePossibilityShift(EEdrathRegion CurrentRegion)
     {
         ActiveTimelineState = ETimelineState::PresentTimeline;
     }
-    if (UGameInstance* GameInstance = GetWorld()->GetGameInstance())
-    {
-        if (UEdrathHardwareOptimizationSubsystem* HardwareOptimization =
-            GameInstance->GetSubsystem<UEdrathHardwareOptimizationSubsystem>())
-        {
-            HardwareOptimization->OptimizeTimelineMemoryFootprint(ActiveTimelineState);
-        }
-        if (UEdrathVisualFXSubsystem* VisualFX = GameInstance->GetSubsystem<UEdrathVisualFXSubsystem>())
-        {
-            VisualFX->ApplyTimelineStateVFX(ActiveTimelineState);
-            VisualFX->UpdateClockInstabilityDesaturation(MaxClockStability > 0.0f ? (CurrentClockStability / MaxClockStability) : 1.0f);
-        }
-    }
+    SyncTimelineSubsystems();
 
     const FVector OwnerLoc = Owner->GetActorLocation();
     const float MaxRadiusSq = FMath::Square(FMath::Max(0.0f, PossibilityWaveMaxRadius));
@@ -148,15 +164,7 @@ bool UBlackClockComponent::EnterMemoryReconstruction(FGameplayTag MemoryAnchorTa
     {
         Narrative->RecordRecoveredMemory(MemoryAnchorTag, OriginalMemoryOwnerNPC);
     }
-    if (UEdrathHardwareOptimizationSubsystem* HardwareOptimization =
-        GetWorld()->GetGameInstance()->GetSubsystem<UEdrathHardwareOptimizationSubsystem>())
-    {
-        HardwareOptimization->OptimizeTimelineMemoryFootprint(ActiveTimelineState);
-    }
-    if (UEdrathVisualFXSubsystem* VisualFX = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathVisualFXSubsystem>())
-    {
-        VisualFX->ApplyTimelineStateVFX(ActiveTimelineState);
-    }
+    SyncTimelineSubsystems();
     UpdateTickDormancy();
     OnTimelineStateShifted.Broadcast(ActiveTimelineState, GetOwner() ? GetOwner()->GetActorLocation() : FVector::ZeroVector, PossibilityWaveMaxRadius);
     return true;
@@ -170,18 +178,7 @@ bool UBlackClockComponent::ExitMemoryReconstruction()
     }
 
     ActiveTimelineState = ETimelineState::PresentTimeline;
-    if (GetWorld() && GetWorld()->GetGameInstance())
-    {
-        if (UEdrathHardwareOptimizationSubsystem* HardwareOptimization =
-            GetWorld()->GetGameInstance()->GetSubsystem<UEdrathHardwareOptimizationSubsystem>())
-        {
-            HardwareOptimization->OptimizeTimelineMemoryFootprint(ActiveTimelineState);
-        }
-        if (UEdrathVisualFXSubsystem* VisualFX = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathVisualFXSubsystem>())
-        {
-            VisualFX->ApplyTimelineStateVFX(ActiveTimelineState);
-        }
-    }
+    SyncTimelineSubsystems();
 
     UpdateTickDormancy();
     OnTimelineStateShifted.Broadcast(
