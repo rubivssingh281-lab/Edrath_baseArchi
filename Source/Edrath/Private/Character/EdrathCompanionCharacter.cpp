@@ -161,7 +161,30 @@ void AEdrathCompanionCharacter::SetErasedMarriageRestorationProgress(int32 Recov
     {
         RecoveredMarriageMemoryCount = FMath::Max(0, RecoveredMemoryCount);
         RequiredMarriageMemoryCount = FMath::Max(1, RequiredMemoryCount);
+        OnMarriageMemoryProgressUpdated.Broadcast(RecoveredMarriageMemoryCount, RequiredMarriageMemoryCount);
     }
+}
+
+bool AEdrathCompanionCharacter::IsAtHighBetrayalRisk() const
+{
+    return RelationshipState.bHasTurnedHostileInNhal ||
+           RelationshipState.SuspicionOfKael >= 85.0f ||
+           RelationshipState.Loyalty <= 15.0f;
+}
+
+bool AEdrathCompanionCharacter::ReceivePacificationGift(float LoyaltyBoost, float SuspicionReduction)
+{
+    if (CompanionID.IsNone() || IlyraResolutionState == EIlyraResolution::LethalConfrontation)
+    {
+        return false;
+    }
+
+    const float NextLoyalty = FMath::Clamp(RelationshipState.Loyalty + FMath::Max(0.0f, LoyaltyBoost), 0.0f, 100.0f);
+    const float NextSuspicion = FMath::Clamp(RelationshipState.SuspicionOfKael - FMath::Max(0.0f, SuspicionReduction), 0.0f, 100.0f);
+    const bool bKeepTruthWithheld = RelationshipState.bWithholdingCriticalTruth && (NextLoyalty < 75.0f);
+    SetAutonomousState(NextLoyalty, NextSuspicion, bKeepTruthWithheld);
+    SyncRelationshipToNarrativeAndTelemetry(TEXT("Companion trust restored via pacification gift"));
+    return true;
 }
 
 FString AEdrathCompanionCharacter::ConverseWithCompanion(AActor* Interactor, const FString& PlayerGreeting)

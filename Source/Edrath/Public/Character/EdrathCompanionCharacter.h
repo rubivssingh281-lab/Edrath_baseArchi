@@ -18,6 +18,7 @@ enum class EIlyraResolution : uint8
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnIlyraResolutionChanged, EIlyraResolution, Resolution);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSennForesightWarning, float, WarningSeconds);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnCompanionSpokenSignature, FName, CompanionID, AActor*, Interactor, const FString&, PromptPacket);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnMarriageMemoryProgressUpdated, int32, RecoveredCount, int32, RequiredCount);
 
 UCLASS()
 class EDRATH_API AEdrathCompanionCharacter : public ACharacter, public IEdrathInteractableInterface
@@ -78,6 +79,20 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Companion|Maevra")
     bool IsPartyMember() const { return bIsPartyMember; }
 
+    UFUNCTION(BlueprintPure, Category="Edrath|Companion|Maevra")
+    int32 GetRecoveredMarriageMemoryCount() const { return RecoveredMarriageMemoryCount; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Companion|Maevra")
+    float GetMarriageRestorationProgressRatio() const { return RequiredMarriageMemoryCount > 0 ? FMath::Clamp(static_cast<float>(RecoveredMarriageMemoryCount) / static_cast<float>(RequiredMarriageMemoryCount), 0.0f, 1.0f) : 0.0f; }
+
+    /** Returns true when low loyalty or high suspicion threatens companion defection in Nhal. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Companion")
+    bool IsAtHighBetrayalRisk() const;
+
+    /** Repairs damaged companion trust through a restorative token or shared vulnerability act. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Companion")
+    bool ReceivePacificationGift(float LoyaltyBoost, float SuspicionReduction);
+
     /** Initiates context-aware companion conversation assembled from persistent narrative & cloud memory. */
     UFUNCTION(BlueprintCallable, Category="Edrath|Companion|Dialogue")
     FString ConverseWithCompanion(AActor* Interactor, const FString& PlayerGreeting = TEXT("What do you remember?"));
@@ -96,6 +111,9 @@ public:
 
     UPROPERTY(BlueprintAssignable, Category="Edrath|Companion|Dialogue")
     FOnCompanionSpokenSignature OnCompanionSpoken;
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|Companion|Maevra")
+    FOnMarriageMemoryProgressUpdated OnMarriageMemoryProgressUpdated;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Companion")
     FName CompanionID = NAME_None;
