@@ -49,3 +49,20 @@ void CalculatePossibilityDissolve(
     float BurnRamp = (EdgeIntensity * EdgeIntensity) * sqrt(EdgeIntensity) * 8.0;
     OutEmissive = EdgeColor * (BurnRamp * InBand * ActiveTransition);
 }
+
+/**
+ * Branchless high-frequency chronal ember crackle along active reality-dissolve seams.
+ */
+float3 CalculatePossibilityCrackleEdge(
+    float3 WorldPosition,
+    float GameTime,
+    float EdgeIntensity,
+    float3 CoreTint,
+    float3 EmberTint
+)
+{
+    float3 SeedPos = floor(WorldPosition * 0.25);
+    float Flicker = frac(sin(dot(SeedPos, float3(12.9898, 78.233, 37.719)) + floor(GameTime * 12.0)) * 43758.5453);
+    float SparkMask = step(0.72, Flicker) * saturate(EdgeIntensity);
+    return lerp(CoreTint, EmberTint, SparkMask);
+}

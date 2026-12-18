@@ -8,6 +8,8 @@
 class AActor;
 class UHierarchicalInstancedStaticMeshComponent;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPossibilityIslandDiscovered, FGameplayTag, SourcePossibilityTag);
+
 USTRUCT(BlueprintType)
 struct FUnwrittenIslandInstance
 {
@@ -61,8 +63,19 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|UnwrittenSea")
     void ClearMaterializedIslands();
 
+    /** Marks a materialized unchosen-possibility island discovered and prunes its unresolved world tag. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|UnwrittenSea")
+    bool DiscoverPossibilityIsland(FGameplayTag PossibilityTag);
+
+    /** Returns count of currently visible (non-distance-culled) possibility islands. */
+    UFUNCTION(BlueprintPure, Category="Edrath|UnwrittenSea")
+    int32 GetVisibleIslandCount() const;
+
     UFUNCTION(BlueprintPure, Category="Edrath|UnwrittenSea")
     TArray<FUnwrittenIslandInstance> GetMaterializedIslands() const { return MaterializedIslands; }
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|UnwrittenSea")
+    FOnPossibilityIslandDiscovered OnPossibilityIslandDiscovered;
 
 private:
     void UpdateTickDormancy();

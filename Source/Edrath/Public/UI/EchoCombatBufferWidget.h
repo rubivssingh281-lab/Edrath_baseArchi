@@ -27,6 +27,7 @@ class EDRATH_API UEchoCombatBufferWidget : public UUserWidget
 
 public:
     virtual void NativeConstruct() override;
+    virtual void NativeDestruct() override;
     virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
     /** Binds to a character's Black Clock component to listen for combat buffer updates */
@@ -150,4 +151,13 @@ protected:
 
     UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Edrath|UI|EchoCombat")
     TObjectPtr<UImage> InstabilityWarningBadge;
+
+private:
+    UFUNCTION()
+    void HandleEchoGhostSpawned(const FEchoActionFrame& EchoFrame);
+
+    UFUNCTION()
+    void HandleTimelineStateShifted(ETimelineState NewState, FVector Epicenter, float WaveRadius);
+
+    TWeakObjectPtr<UBlackClockComponent> BoundBlackClock;
 };

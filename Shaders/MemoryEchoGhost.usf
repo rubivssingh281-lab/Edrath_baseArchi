@@ -57,3 +57,26 @@ void CalculateMemoryEchoGhost(
     OutEmissive = ColorShift * (Fresnel * 4.5 + Scanline * 2.0 + GlitchBand * 6.0);
     OutOpacity = saturate(Fresnel * 0.85 + Scanline * 0.35 + GlitchBand * 0.4);
 }
+
+/**
+ * Branchless concentric chronal shockwave ripple synced with UEdrathVisualFXSubsystem ChronalRippleIntensity.
+ */
+void CalculateEchoChronalRipple(
+    float3 WorldPos,
+    float3 RippleOrigin,
+    float GameTime,
+    float RippleIntensity,
+    float3 RippleTint,
+    out float3 OutEmissiveBoost,
+    out float OutDisplacementMask
+)
+{
+    float Dist = distance(WorldPos, RippleOrigin);
+    float Phase = frac((Dist * 0.0045) - (GameTime * 1.8));
+    float RingBand = step(0.82, Phase) * (1.0 - step(0.98, Phase));
+    float Attenuation = saturate(1.0 - (Dist / 2400.0));
+    float Mask = RingBand * Attenuation * saturate(RippleIntensity);
+
+    OutDisplacementMask = Mask;
+    OutEmissiveBoost = RippleTint * (Mask * 5.0);
+}

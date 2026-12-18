@@ -136,6 +136,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Kael|Audio")
     bool TriggerLocomotionFootstepAudio(bool bIsLeftFoot, EEdrathLocomotionGait Gait, float MinGroundSpeed = 0.0f);
 
+    /** Returns combined locomotion speed scale accounting for terrain slope and active weather hazards. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Kael|Movement")
+    float GetEffectiveMovementSpeedScale() const;
+
     UFUNCTION(BlueprintPure, Category="Edrath|Kael")
     UKaelModularRigComponent* GetModularRigComponent() const { return ModularRigComponent; }
 

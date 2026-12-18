@@ -36,6 +36,9 @@ struct FEdrathShaderEnvelope
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Edrath|VisualFX")
     float ClockInstabilityDesaturation = 0.0f;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Edrath|VisualFX")
+    float CombatBattleWearAlpha = 0.0f;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnVisualFXEnvelopeUpdated, const FEdrathShaderEnvelope&, CurrentEnvelope);
@@ -69,6 +72,10 @@ public:
     /** Triggers a decaying chromatic aberration spike upon Forensic Contradiction breakthroughs. */
     UFUNCTION(BlueprintCallable, Category="Edrath|VisualFX")
     void TriggerContradictionBreakthroughGlitch(float GlitchIntensity = 0.85f);
+
+    /** Sets Kael's battle-wear dirt/blood weathering factor synchronized with PackedRGBACustomizer.usf. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|VisualFX")
+    void SetCombatBattleWearIntensity(float WearAlpha);
 
     /** Smoothly steps current shader envelope toward target values and decays transient pulses. */
     UFUNCTION(BlueprintCallable, Category="Edrath|VisualFX")

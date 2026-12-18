@@ -58,6 +58,9 @@ protected:
     UFUNCTION()
     void HandleClockTimelineShifted(ETimelineState NewState, FVector Epicenter, float WaveRadius);
 
+    UFUNCTION()
+    void HandleClockStabilityUpdated(float CurrentStability, float MaxStability);
+
     /** Designer hook to drive dynamic Slate animations and color grade shifts based on timeline */
     UFUNCTION(BlueprintImplementableEvent, Category="Edrath|UI|BlackClock")
     void OnTimelineThemeChanged(ETimelineState NewState);

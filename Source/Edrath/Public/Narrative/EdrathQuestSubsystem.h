@@ -54,6 +54,7 @@ struct FEdrathQuestState
     FText WorldConsequence;
 };
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnQuestStarted, FGameplayTag, QuestTag);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnQuestResolved, FGameplayTag, QuestTag, EEdrathQuestOutcome, Outcome);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnQuestBranchRecorded, FGameplayTag, UnchosenPossibilityTag);
 
@@ -112,6 +113,28 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Edrath|Quests")
     bool IsCivilWarReignited() const { return bCivilWarReignited; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Quests")
+    bool IsMayorVoteExposed() const { return bMayorVoteExposed; }
+
+    /** Returns all quest tags currently in the Active (started, unresolved) state. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Quests")
+    TArray<FGameplayTag> GetActiveQuestTags() const;
+
+    /** Returns total number of resolved branching quests across Edrath. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Quests")
+    int32 GetResolvedQuestCount() const;
+
+    /** Returns total number of tracked branching quests registered in QuestStates. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Quests")
+    int32 GetTotalTrackedQuestCount() const { return QuestStates.Num(); }
+
+    /** Returns normalized completion progress [0.0 .. 1.0] across all tracked quests. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Quests")
+    float GetQuestCompletionRatio() const;
+
+    UPROPERTY(BlueprintAssignable, Category="Edrath|Quests")
+    FOnQuestStarted OnQuestStarted;
 
     UPROPERTY(BlueprintAssignable, Category="Edrath|Quests")
     FOnQuestResolved OnQuestResolved;

@@ -8,6 +8,7 @@
 #include "Character/KaelTerrainAdaptationComponent.h"
 #include "Character/KaelInteractionScannerComponent.h"
 #include "Core/EdrathAudioSubsystem.h"
+#include "World/EdrathWeatherSubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
@@ -307,4 +308,25 @@ bool AKaelCharacter::PerformEchoStrike(float SecondsAgo)
 bool AKaelCharacter::ActivateBlackClockShift()
 {
     return BlackClockComponent && BlackClockComponent->TogglePossibilityShift(CurrentRegion);
+}
+
+float AKaelCharacter::GetEffectiveMovementSpeedScale() const
+{
+    const float SlopeScale = TerrainAdaptationComponent
+        ? TerrainAdaptationComponent->GetSlopeMovementSpeedScale()
+        : 1.0f;
+
+    float WeatherScale = 1.0f;
+    if (const UWorld* World = GetWorld())
+    {
+        if (const UGameInstance* GI = World->GetGameInstance())
+        {
+            if (const UEdrathWeatherSubsystem* Weather = GI->GetSubsystem<UEdrathWeatherSubsystem>())
+            {
+                WeatherScale = Weather->GetActiveHazardState().MovementSpeedMultiplier;
+            }
+        }
+    }
+
+    return FMath::Clamp(SlopeScale * WeatherScale, 0.35f, 1.25f);
 }
