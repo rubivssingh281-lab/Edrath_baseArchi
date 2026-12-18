@@ -77,6 +77,15 @@ void UEdrathVisualFXSubsystem::TriggerContradictionBreakthroughGlitch(float Glit
     OnVisualFXEnvelopeUpdated.Broadcast(CurrentEnvelope);
 }
 
+void UEdrathVisualFXSubsystem::SetCombatBattleWearIntensity(float WearAlpha)
+{
+    const float Clamped = FMath::Clamp(WearAlpha, 0.0f, 1.0f);
+    TargetEnvelope.CombatBattleWearAlpha = Clamped;
+    CurrentEnvelope.CombatBattleWearAlpha = Clamped;
+    PushEnvelopeToMPC();
+    OnVisualFXEnvelopeUpdated.Broadcast(CurrentEnvelope);
+}
+
 void UEdrathVisualFXSubsystem::StepVisualFXBlend(float DeltaSeconds, float InterpSpeed)
 {
     if (DeltaSeconds <= 0.0f)
@@ -93,6 +102,7 @@ void UEdrathVisualFXSubsystem::StepVisualFXBlend(float DeltaSeconds, float Inter
     CurrentEnvelope.SporeHazeMask = FMath::FInterpTo(CurrentEnvelope.SporeHazeMask, TargetEnvelope.SporeHazeMask, DeltaSeconds, InterpSpeed);
     CurrentEnvelope.ChronalRippleIntensity = FMath::FInterpTo(CurrentEnvelope.ChronalRippleIntensity, TargetEnvelope.ChronalRippleIntensity, DeltaSeconds, InterpSpeed);
     CurrentEnvelope.ClockInstabilityDesaturation = FMath::FInterpTo(CurrentEnvelope.ClockInstabilityDesaturation, TargetEnvelope.ClockInstabilityDesaturation, DeltaSeconds, InterpSpeed);
+    CurrentEnvelope.CombatBattleWearAlpha = FMath::FInterpTo(CurrentEnvelope.CombatBattleWearAlpha, TargetEnvelope.CombatBattleWearAlpha, DeltaSeconds, InterpSpeed);
 
     PushEnvelopeToMPC();
     OnVisualFXEnvelopeUpdated.Broadcast(CurrentEnvelope);
@@ -143,4 +153,5 @@ void UEdrathVisualFXSubsystem::PushEnvelopeToMPC()
     UKismetMaterialLibrary::SetScalarParameterValue(World, RealityMPC, FName(TEXT("SporeHazeMask")), CurrentEnvelope.SporeHazeMask);
     UKismetMaterialLibrary::SetScalarParameterValue(World, RealityMPC, FName(TEXT("ChronalRippleIntensity")), CurrentEnvelope.ChronalRippleIntensity);
     UKismetMaterialLibrary::SetScalarParameterValue(World, RealityMPC, FName(TEXT("ClockInstabilityDesaturation")), CurrentEnvelope.ClockInstabilityDesaturation);
+    UKismetMaterialLibrary::SetScalarParameterValue(World, RealityMPC, FName(TEXT("CombatBattleWearAlpha")), CurrentEnvelope.CombatBattleWearAlpha);
 }
