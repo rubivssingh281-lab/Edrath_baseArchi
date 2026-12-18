@@ -25,6 +25,18 @@ void UEchoCombatBufferWidget::NativeConstruct()
     UpdateCooldown(0.0f, 5.0f);
 }
 
+void UEchoCombatBufferWidget::NativeDestruct()
+{
+    if (BoundBlackClock.IsValid())
+    {
+        BoundBlackClock->OnEchoGhostSpawned.RemoveDynamic(this, &UEchoCombatBufferWidget::HandleEchoGhostSpawned);
+        BoundBlackClock->OnTimelineStateShifted.RemoveDynamic(this, &UEchoCombatBufferWidget::HandleTimelineStateShifted);
+        BoundBlackClock.Reset();
+    }
+
+    Super::NativeDestruct();
+}
+
 void UEchoCombatBufferWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
@@ -43,7 +55,34 @@ void UEchoCombatBufferWidget::BindToBlackClock(UBlackClockComponent* InBlackCloc
         return;
     }
 
-    UpdateBufferMetrics(InBlackClock->GetCombatBufferFrameCount(), 120);
+    if (BoundBlackClock.IsValid())
+    {
+        BoundBlackClock->OnEchoGhostSpawned.RemoveDynamic(this, &UEchoCombatBufferWidget::HandleEchoGhostSpawned);
+        BoundBlackClock->OnTimelineStateShifted.RemoveDynamic(this, &UEchoCombatBufferWidget::HandleTimelineStateShifted);
+    }
+
+    BoundBlackClock = InBlackClock;
+    InBlackClock->OnEchoGhostSpawned.AddUniqueDynamic(this, &UEchoCombatBufferWidget::HandleEchoGhostSpawned);
+    InBlackClock->OnTimelineStateShifted.AddUniqueDynamic(this, &UEchoCombatBufferWidget::HandleTimelineStateShifted);
+
+    UpdateBufferMetrics(InBlackClock->GetActionHistoryBufferSize(), 120);
+}
+
+void UEchoCombatBufferWidget::HandleEchoGhostSpawned(const FEchoActionFrame& EchoFrame)
+{
+    PushActionRecord(EchoFrame.ActionMontageSection, EchoFrame.BaseDamage);
+    UpdateCooldown(CooldownTotal, CooldownTotal);
+    if (BoundBlackClock.IsValid())
+    {
+        UpdateBufferMetrics(BoundBlackClock->GetActionHistoryBufferSize(), MaxFramesCapacity);
+    }
+}
+
+void UEchoCombatBufferWidget::HandleTimelineStateShifted(ETimelineState NewState, FVector, float)
+{
+    const bool bUnstable = (NewState == ETimelineState::RejectedTimeline);
+    const float InstabilityRatio = BoundBlackClock.IsValid() ? (1.0f - BoundBlackClock->GetClockStabilityRatio()) : 0.0f;
+    SetInstabilityWarning(bUnstable, InstabilityRatio);
 }
 
 void UEchoCombatBufferWidget::UpdateBufferMetrics(int32 InStoredFrames, int32 InMaxFrames)

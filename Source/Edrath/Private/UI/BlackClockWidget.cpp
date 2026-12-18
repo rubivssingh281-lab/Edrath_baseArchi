@@ -41,6 +41,7 @@ void UBlackClockWidget::NativeDestruct()
     if (BoundClockComponent.IsValid())
     {
         BoundClockComponent->OnTimelineStateShifted.RemoveDynamic(this, &UBlackClockWidget::HandleClockTimelineShifted);
+        BoundClockComponent->OnClockStabilityChanged.RemoveDynamic(this, &UBlackClockWidget::HandleClockStabilityUpdated);
         BoundClockComponent.Reset();
     }
 
@@ -57,10 +58,12 @@ void UBlackClockWidget::BindToClockComponent(UBlackClockComponent* InClockCompon
     if (BoundClockComponent.IsValid())
     {
         BoundClockComponent->OnTimelineStateShifted.RemoveDynamic(this, &UBlackClockWidget::HandleClockTimelineShifted);
+        BoundClockComponent->OnClockStabilityChanged.RemoveDynamic(this, &UBlackClockWidget::HandleClockStabilityUpdated);
     }
 
     BoundClockComponent = InClockComponent;
     InClockComponent->OnTimelineStateShifted.AddUniqueDynamic(this, &UBlackClockWidget::HandleClockTimelineShifted);
+    InClockComponent->OnClockStabilityChanged.AddUniqueDynamic(this, &UBlackClockWidget::HandleClockStabilityUpdated);
 
     UpdateTimelineState(InClockComponent->GetActiveTimelineState());
     UpdateClockStability(InClockComponent->GetClockStability(), 100.0f);
@@ -120,6 +123,11 @@ void UBlackClockWidget::HandleClockTimelineShifted(ETimelineState NewState, FVec
     {
         UpdateClockStability(BoundClockComponent->GetClockStability(), 100.0f);
     }
+}
+
+void UBlackClockWidget::HandleClockStabilityUpdated(float CurrentStability, float MaxStability)
+{
+    UpdateClockStability(CurrentStability, MaxStability);
 }
 
 FText UBlackClockWidget::GetTimelineStateDisplayName(ETimelineState State) const
