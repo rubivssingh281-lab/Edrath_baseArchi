@@ -54,6 +54,63 @@ void AUnwrittenIslandSpawner::ClearMaterializedIslands()
     UpdateTickDormancy();
 }
 
+bool AUnwrittenIslandSpawner::DiscoverPossibilityIsland(FGameplayTag PossibilityTag)
+{
+    if (!PossibilityTag.IsValid())
+    {
+        return false;
+    }
+
+    int32 FoundIndex = INDEX_NONE;
+    for (int32 Index = 0; Index < MaterializedIslands.Num(); ++Index)
+    {
+        if (MaterializedIslands[Index].SourcePossibilityTag == PossibilityTag)
+        {
+            FoundIndex = Index;
+            break;
+        }
+    }
+
+    if (FoundIndex == INDEX_NONE)
+    {
+        return false;
+    }
+
+    if (AActor* IslandActor = MaterializedIslands[FoundIndex].IslandActor)
+    {
+        SpawnedIslandActors.Remove(IslandActor);
+        IslandActor->Destroy();
+    }
+    MaterializedIslands.RemoveAt(FoundIndex);
+    CachedSortPairs.Reset();
+
+    if (GetWorld() && GetWorld()->GetGameInstance())
+    {
+        if (UEdrathNarrativeSubsystem* Narrative = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathNarrativeSubsystem>())
+        {
+            Narrative->RemoveUnchosenPossibilityTag(PossibilityTag);
+        }
+    }
+
+    OnPossibilityIslandDiscovered.Broadcast(PossibilityTag);
+    RefreshDistanceCulling();
+    UpdateTickDormancy();
+    return true;
+}
+
+int32 AUnwrittenIslandSpawner::GetVisibleIslandCount() const
+{
+    int32 VisibleCount = 0;
+    for (const FUnwrittenIslandInstance& Instance : MaterializedIslands)
+    {
+        if (Instance.IslandActor && !Instance.IslandActor->IsHidden())
+        {
+            ++VisibleCount;
+        }
+    }
+    return VisibleCount;
+}
+
 int32 AUnwrittenIslandSpawner::MaterializeUnchosenPossibilities()
 {
     if (!GetWorld() || !GetWorld()->GetGameInstance() || !MaterializedIslandClass)

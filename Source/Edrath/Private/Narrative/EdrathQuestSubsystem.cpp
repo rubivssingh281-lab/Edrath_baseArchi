@@ -39,8 +39,44 @@ void UEdrathQuestSubsystem::StartQuest(FGameplayTag QuestTag)
         if (State->Progress == EEdrathQuestProgress::Inactive)
         {
             State->Progress = EEdrathQuestProgress::Active;
+            OnQuestStarted.Broadcast(QuestTag);
         }
     }
+}
+
+TArray<FGameplayTag> UEdrathQuestSubsystem::GetActiveQuestTags() const
+{
+    TArray<FGameplayTag> ActiveTags;
+    for (const TPair<FGameplayTag, FEdrathQuestState>& Pair : QuestStates)
+    {
+        if (Pair.Value.Progress == EEdrathQuestProgress::Active)
+        {
+            ActiveTags.Add(Pair.Key);
+        }
+    }
+    return ActiveTags;
+}
+
+int32 UEdrathQuestSubsystem::GetResolvedQuestCount() const
+{
+    int32 Count = 0;
+    for (const TPair<FGameplayTag, FEdrathQuestState>& Pair : QuestStates)
+    {
+        if (Pair.Value.Progress == EEdrathQuestProgress::Resolved)
+        {
+            ++Count;
+        }
+    }
+    return Count;
+}
+
+float UEdrathQuestSubsystem::GetQuestCompletionRatio() const
+{
+    if (QuestStates.IsEmpty())
+    {
+        return 0.0f;
+    }
+    return static_cast<float>(GetResolvedQuestCount()) / static_cast<float>(QuestStates.Num());
 }
 
 FEdrathQuestState UEdrathQuestSubsystem::GetQuestState(FGameplayTag QuestTag) const
