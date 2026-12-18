@@ -74,6 +74,7 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 32** | **Complete Delegate Cleanup, Forensics/Nhal Coupling, Bi-Temporal Timeline-Diff & Save Integrity** | `AForensicClueActor`, `UEdrathForensicSubsystem`, `ANhalFactionManager`, `AUnwrittenIslandSpawner`, `GET /timeline-diff`, `GET /turns`, `UEdrathSaveSubsystem` | `test_timeline_diff_and_paginated_turns_endpoints`, `FEdrathDelegateCleanupForensicsAndTimelineDiffTest` |
 | **Phase 33** | **GitHub Copilot Customization Stack, Adaptive Tick Dormancy, Audio/Save Refactor & MemoryAPI Typing/Observability** | `.github/instructions/*`, `.github/agents/*`, `.github/prompts/*`, `copilot-setup-steps.yml`, `dependabot.yml`, `UEdrathDualCameraComponent`, `AEdrathCompanionAIController`, `AKaelCharacter`, `Services/MemoryAPI/` | `ValidateProjectIntegrity.ps1` Check #11, `test_openapi_metadata_and_tags_exposed`, `FEdrathDualCameraCompanionDormancyAndAudioTest` |
 | **Phase 34** | **Chained 3-Hit Melee Sweep, Stamina Regen, Boss Poise Counterplay, Interior Acoustics & Boss/Combo HUD** | `UEdrathEchoCombatComponent`, `AKaelCharacter`, `UBlackClockComponent`, `ABattlefieldWraithCharacter`, `AMaevraPursuerBossCharacter`, `AFirstArchivistBossCharacter`, `AEdrathInteriorTransitionVolume`, `UKaelTerrainAdaptationComponent`, `AEdrathHUD` | `FEdrathStage12CombatBossAndTerrainSystemsTest` (`53` unique suites) |
+| **Phase 35** | **Quest Journal Queries, Island Discovery, Live Widget Delegates, Timeline Audio Sync & Shader VFX** | `UEdrathQuestSubsystem`, `AUnwrittenIslandSpawner`, `UBlackClockWidget`, `UEchoCombatBufferWidget`, `UBlackClockComponent`, `AEdrathCompanionCharacter`, `Shaders/*.usf`, `UEdrathVisualFXSubsystem` | `FEdrathStage13QuestWidgetAudioCompanionAndVFXTest` (`54` unique suites) |
 
 ---
 
@@ -2029,3 +2030,18 @@ Upgraded core UE 5.5+ gameplay responsiveness, combat hit detection, boss counte
 | **4** | `feat(world,terrain): sync interior acoustics, gate airborne foot IK, emit surface transitions, and add slope scaling` | `AEdrathInteriorTransitionVolume` audio mode sync, `UKaelTerrainAdaptationComponent` airborne gating & slope speed curve |
 | **5** | `feat(ui,hud): add boss encounter & combo chain HUD tracking with Kael combat sync` | `AEdrathHUD::UpdateComboChainHUD` & `UpdateBossEncounterHUD`, live sync from `AKaelCharacter` |
 | **6** | `test,docs(stage12): add Stage 12 combat/boss/terrain automation suite and update CHANGELOG & README` | `FEdrathStage12CombatBossAndTerrainSystemsTest` (`53` suites), `CHANGELOG.md` (`[0.28.0]`), `README.md` |
+
+---
+
+## 24. Stage 13 — Quest Journal, Widget Delegates, Timeline Audio & Shader VFX (`feature/stage13-quest-widgets-shaders-companion-polish`)
+
+Delivered quest completion tracking, Unwritten Sea island discovery, live HUD/BlackClock delegate bindings, cross-subsystem audio & weather integration, companion trust pacification, and branchless HLSL VFX helpers across **6 sequential commits** on `feature/stage13-quest-widgets-shaders-companion-polish`, pushed and merged into `main`:
+
+| Commit # | Conventional Commit Scope | Deliverables |
+| :---: | :--- | :--- |
+| **1** | `feat(quests,world): add quest journal completion queries, OnQuestStarted delegate, and Unwritten Sea island discovery` | `UEdrathQuestSubsystem` journal progress API, `AUnwrittenIslandSpawner::DiscoverPossibilityIsland` |
+| **2** | `feat(ui,black-clock): fix EchoBuffer clock binding and wire live stability/echo delegates` | `UBlackClockWidget` live stability delegate, `UEchoCombatBufferWidget` ghost cooldown sync & `RemoveDynamic` cleanup |
+| **3** | `feat(audio,weather): unify BlackClock subsystem sync and combine slope-weather traversal speed` | `UBlackClockComponent::SyncTimelineSubsystems`, `AKaelCharacter::GetEffectiveMovementSpeedScale` |
+| **4** | `feat(companions): add Maevra restoration progress tracking, betrayal risk guard, and trust pacification` | `AEdrathCompanionCharacter::ReceivePacificationGift`, `IsAtHighBetrayalRisk`, `OnMarriageMemoryProgressUpdated` |
+| **5** | `feat(shaders,vfx): add branchless HLSL ripple/crackle helpers and CombatBattleWearAlpha MPC channel` | `Shaders/MemoryEchoGhost.usf`, `Shaders/PossibilityDissolve.usf`, `UEdrathVisualFXSubsystem::SetCombatBattleWearIntensity` |
+| **6** | `test,docs(stage13): add Stage 13 automation suite and update CHANGELOG & README` | `FEdrathStage13QuestWidgetAudioCompanionAndVFXTest` (`54` suites), `CHANGELOG.md` (`[0.29.0]`), `README.md` |

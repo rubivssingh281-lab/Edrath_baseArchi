@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.29.0] - 2026-12-18
+
+### Added & Integrated (Phase 35 Quest Journal Queries, Live Widget Delegates, Audio/Weather Integration & Shader VFX)
+- **Quest Journal & Unwritten Sea Discovery (`UEdrathQuestSubsystem`, `AUnwrittenIslandSpawner`)**:
+  - Added `OnQuestStarted`, `GetActiveQuestTags()`, `GetResolvedQuestCount()`, `GetTotalTrackedQuestCount()`, `GetQuestCompletionRatio()`, and `IsMayorVoteExposed()` to `UEdrathQuestSubsystem`.
+  - Added `DiscoverPossibilityIsland()`, `GetVisibleIslandCount()`, and `OnPossibilityIslandDiscovered` to `AUnwrittenIslandSpawner` for interactive Act VI island pruning.
+- **Live Widget & Audio/Weather Synchronization (`UBlackClockWidget`, `UEchoCombatBufferWidget`, `UBlackClockComponent`, `AKaelCharacter`)**:
+  - Bound `OnClockStabilityChanged` in `UBlackClockWidget`, fixed stale `GetActionHistoryBufferSize()` call in `UEchoCombatBufferWidget::BindToBlackClock`, and wired live `OnEchoGhostSpawned`/`OnTimelineStateShifted` listeners with full `RemoveDynamic` `NativeDestruct` cleanup.
+  - Extracted `UBlackClockComponent::SyncTimelineSubsystems()` to fire `UEdrathAudioSubsystem::HandleTimelineStateAudioShift`, and added `AKaelCharacter::GetEffectiveMovementSpeedScale()` combining slope and weather hazard multipliers.
+- **Companion Pacification & HLSL/MPC VisualFX (`AEdrathCompanionCharacter`, `Shaders/*.usf`, `UEdrathVisualFXSubsystem`)**:
+  - Added `GetMarriageRestorationProgressRatio()`, `OnMarriageMemoryProgressUpdated`, `IsAtHighBetrayalRisk()`, and `ReceivePacificationGift()` to `AEdrathCompanionCharacter`.
+  - Added branchless `CalculateEchoChronalRipple` (`Shaders/MemoryEchoGhost.usf`), `CalculatePossibilityCrackleEdge` (`Shaders/PossibilityDissolve.usf`), and `CombatBattleWearAlpha` MPC channel (`SetCombatBattleWearIntensity`) in `UEdrathVisualFXSubsystem`.
+- **Verification**:
+  - Added `FEdrathStage13QuestWidgetAudioCompanionAndVFXTest` (`54` unique UE automation suites).
+
 ## [0.28.0] - 2026-12-17
 
 ### Added & Integrated (Phase 34 Chained Melee Combat, Boss Poise Counterplay, Interior Acoustics & Boss/Combo HUD)

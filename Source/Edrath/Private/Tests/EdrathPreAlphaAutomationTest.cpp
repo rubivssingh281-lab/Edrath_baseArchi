@@ -4479,3 +4479,106 @@ bool FEdrathStage12CombatBossAndTerrainSystemsTest::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathStage13QuestWidgetAudioCompanionAndVFXTest,
+    "Edrath.Stage13.QuestWidgetsAudioCompanionAndShaderVFXVerification",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathStage13QuestWidgetAudioCompanionAndVFXTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UEdrathGameInstance* GameInstance = NewObject<UEdrathGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->bReplayTelemetrySpoolOnInit = false;
+    GameInstance->Init();
+
+    UEdrathQuestSubsystem* Quests = GameInstance->GetSubsystem<UEdrathQuestSubsystem>();
+    UEdrathAudioSubsystem* Audio = GameInstance->GetSubsystem<UEdrathAudioSubsystem>();
+    UEdrathVisualFXSubsystem* VisualFX = GameInstance->GetSubsystem<UEdrathVisualFXSubsystem>();
+    UEdrathWeatherSubsystem* Weather = GameInstance->GetSubsystem<UEdrathWeatherSubsystem>();
+
+    if (Quests)
+    {
+        Quests->StartQuest(EdrathGameplayTags::QuestWeddingNotHappened);
+        TestTrue(TEXT("Started quest appears in GetActiveQuestTags"),
+            Quests->GetActiveQuestTags().Contains(EdrathGameplayTags::QuestWeddingNotHappened));
+        TestEqual(TEXT("Resolved count starts at zero"), Quests->GetResolvedQuestCount(), 0);
+        TestTrue(TEXT("Resolving quest succeeds"), Quests->ResolveWeddingNotHappened(false));
+        TestEqual(TEXT("Resolved count increments to one"), Quests->GetResolvedQuestCount(), 1);
+        TestTrue(TEXT("Completion ratio exceeds zero after resolving quest"), Quests->GetQuestCompletionRatio() > 0.0f);
+    }
+
+    AKaelCharacter* Kael = TestWorld->SpawnActor<AKaelCharacter>();
+    if (Kael && Kael->BlackClockComponent && Audio)
+    {
+        Kael->ActivateBlackClockShift();
+        TestEqual(TEXT("BlackClock shift drives AudioSubsystem to TimelineDistortion"),
+            Audio->GetActiveAcousticProfile(), EEdrathAcousticProfile::TimelineDistortion);
+
+        Kael->BlackClockComponent->EnterMemoryReconstruction(EdrathGameplayTags::Twist1, TEXT("TestOwner"));
+        TestEqual(TEXT("EnterMemoryReconstruction drives AudioSubsystem to ConsciousArchive"),
+            Audio->GetActiveAcousticProfile(), EEdrathAcousticProfile::ConsciousArchive);
+
+        Kael->BlackClockComponent->ExitMemoryReconstruction();
+        TestEqual(TEXT("ExitMemoryReconstruction restores AudioSubsystem to ExteriorOpenField"),
+            Audio->GetActiveAcousticProfile(), EEdrathAcousticProfile::ExteriorOpenField);
+
+        UBlackClockWidget* ClockWidget = NewObject<UBlackClockWidget>(TestWorld);
+        UEchoCombatBufferWidget* EchoWidget = NewObject<UEchoCombatBufferWidget>(TestWorld);
+        if (ClockWidget && EchoWidget)
+        {
+            ClockWidget->BindToClockComponent(Kael->BlackClockComponent);
+            EchoWidget->BindToBlackClock(Kael->BlackClockComponent);
+            Kael->BlackClockComponent->SetClockStability(42.0f);
+            TestEqual(TEXT("BlackClockWidget receives live stability delegate updates"),
+                ClockWidget->GetDisplayedStabilityPercent(), 42.0f);
+
+            Kael->PerformPrimaryAttack();
+            FEchoActionFrame OutFrame;
+            TestTrue(TEXT("Echo Strike triggers EchoCombatBufferWidget cooldown update"),
+                Kael->BlackClockComponent->TriggerEchoStrike(0.5f, EEdrathRegion::Veyl, OutFrame));
+            TestFalse(TEXT("EchoCombatBufferWidget enters cooldown immediately on GhostSpawned"),
+                EchoWidget->IsEchoStrikeReady());
+        }
+    }
+
+    if (Kael && Weather)
+    {
+        Weather->SetActiveWeather(EEdrathWeatherType::CrownBlizzard);
+        TestTrue(TEXT("Blizzard reduces Kael effective traversal speed scale below 1.0"),
+            Kael->GetEffectiveMovementSpeedScale() < 1.0f);
+    }
+
+    AEdrathCompanionCharacter* Maevra = TestWorld->SpawnActor<AEdrathCompanionCharacter>();
+    if (Maevra)
+    {
+        Maevra->CompanionID = FName(TEXT("Maevra"));
+        Maevra->SetAutonomousState(10.0f, 90.0f, true);
+        TestTrue(TEXT("Low loyalty + high suspicion flags betrayal risk"), Maevra->IsAtHighBetrayalRisk());
+        TestTrue(TEXT("ReceivePacificationGift succeeds on active companion"), Maevra->ReceivePacificationGift(65.0f, 55.0f));
+        TestFalse(TEXT("Pacification gift clears betrayal risk"), Maevra->IsAtHighBetrayalRisk());
+
+        Maevra->SetErasedMarriageRestorationProgress(2, 4);
+        TestEqual(TEXT("Marriage restoration ratio tracks 0.50 at 2/4"),
+            Maevra->GetMarriageRestorationProgressRatio(), 0.5f);
+    }
+
+    if (VisualFX)
+    {
+        VisualFX->SetCombatBattleWearIntensity(0.75f);
+        TestEqual(TEXT("VisualFX tracks CombatBattleWearAlpha channel"),
+            VisualFX->GetCurrentEnvelope().CombatBattleWearAlpha, 0.75f);
+    }
+
+    GameInstance->bFlushTelemetrySpoolOnShutdown = false;
+    GameInstance->Shutdown();
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
