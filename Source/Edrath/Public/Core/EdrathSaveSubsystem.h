@@ -47,6 +47,14 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|SaveSystem|MemorySync")
     bool IsSaveSnapshotValid(const UEdrathSaveGame* SaveObject = nullptr) const;
 
+    /** Formats a human-readable slot summary ("Day X/7 | Stability Y% | Clues N") for save/load UI. */
+    UFUNCTION(BlueprintPure, Category="Edrath|SaveSystem|MemorySync")
+    FText GetActiveSaveSummaryText(const UEdrathSaveGame* SaveObject = nullptr) const;
+
+    /** Loads a save slot only if it exists and passes invariant snapshot validation. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|SaveSystem")
+    bool RestoreSaveSlotIfValid(const FString& SlotName = TEXT("Edrath_AutoSave"), int32 UserIndex = 0);
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|SaveSystem|MemorySync")
     bool bAutoSyncSavesToMemoryCloud = false;
 

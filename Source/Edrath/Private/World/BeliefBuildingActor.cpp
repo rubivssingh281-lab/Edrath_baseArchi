@@ -74,6 +74,18 @@ void ABeliefBuildingActor::EvaluateBeliefExistence(FGameplayTag ChangedTag, floa
     }
 }
 
+void ABeliefBuildingActor::SetExistenceBeliefThreshold(float NewThreshold)
+{
+    ExistenceBeliefThreshold = FMath::Clamp(NewThreshold, 0.0f, 1.0f);
+    if (GetWorld() && GetWorld()->GetGameInstance())
+    {
+        if (const UEdrathNarrativeSubsystem* Narrative = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathNarrativeSubsystem>())
+        {
+            EvaluateBeliefExistence(BuildingBeliefTag, Narrative->GetCitizenBeliefWeight(BuildingBeliefTag));
+        }
+    }
+}
+
 void ABeliefBuildingActor::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);

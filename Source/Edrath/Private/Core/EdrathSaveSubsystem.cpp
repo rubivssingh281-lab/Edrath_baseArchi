@@ -331,3 +331,34 @@ bool UEdrathSaveSubsystem::IsSaveSnapshotValid(const UEdrathSaveGame* SaveObject
     }
     return !BuildSaveSnapshotJson(TargetSave).IsEmpty();
 }
+
+FText UEdrathSaveSubsystem::GetActiveSaveSummaryText(const UEdrathSaveGame* SaveObject) const
+{
+    const UEdrathSaveGame* TargetSave = SaveObject ? SaveObject : ActiveSaveData.Get();
+    if (!TargetSave)
+    {
+        return NSLOCTEXT("EdrathSave", "EmptySaveSlot", "Empty Chronal Save Slot");
+    }
+
+    return FText::Format(
+        NSLOCTEXT("EdrathSave", "SaveSlotSummaryFmt", "Day {0}/7 | Stability {1}% | Pruned {2} | Clues {3}"),
+        FText::AsNumber(TargetSave->CurrentSettlementLoopDay),
+        FText::AsNumber(FMath::RoundToInt(TargetSave->ClockStability)),
+        FText::AsNumber(TargetSave->ClockUsagePrunedFuturesCount),
+        FText::AsNumber(TargetSave->EvidenceRegistry.Num()));
+}
+
+bool UEdrathSaveSubsystem::RestoreSaveSlotIfValid(const FString& SlotName, int32 UserIndex)
+{
+    if (!DoesSaveSlotExist(SlotName, UserIndex))
+    {
+        return false;
+    }
+
+    if (!LoadGameFromSlot(SlotName, UserIndex))
+    {
+        return false;
+    }
+
+    return IsSaveSnapshotValid(ActiveSaveData.Get());
+}

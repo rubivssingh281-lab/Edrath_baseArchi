@@ -48,6 +48,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Veyl")
     void EvaluateBeliefExistence(FGameplayTag ChangedTag, float NewBeliefWeight);
 
+    /** Dynamically adjusts the collective-belief existence threshold and re-evaluates manifestation. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Veyl")
+    void SetExistenceBeliefThreshold(float NewThreshold);
+
     UFUNCTION(BlueprintPure, Category="Edrath|Veyl")
     float GetCurrentDissolveAlpha() const { return CurrentDissolveAlpha; }
 
