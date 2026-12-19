@@ -60,6 +60,20 @@ public:
     UFUNCTION(BlueprintPure, Category = "Edrath|Villager")
     FText GetContextualDialogue() const;
 
+    UFUNCTION(BlueprintPure, Category = "Edrath|Villager")
+    bool HasTalkedThisCycle() const { return bHasTalkedThisCycle; }
+
+    UFUNCTION(BlueprintPure, Category = "Edrath|Villager")
+    int32 GetObservedLoopResetCount() const { return ObservedLoopResets; }
+
+    /** Resets per-cycle spoken tracking without advancing the global loop reset counter. */
+    UFUNCTION(BlueprintCallable, Category = "Edrath|Villager")
+    void ResetCycleTalkState() { bHasTalkedThisCycle = false; }
+
+    /** Returns true once the narrative subsystem records that the 7-day Act 1 settlement loop has broken. */
+    UFUNCTION(BlueprintPure, Category = "Edrath|Villager")
+    bool IsAwareLoopBroken() const;
+
     UFUNCTION()
     void HandleSettlementLoopReset(int32 TotalLoopResets);
 

@@ -61,6 +61,8 @@ void AAshenNPCCharacter::HandleLivingNpcMemoryMutated(FGuid MutatedNpcId, FText 
     if (MutatedNpcId == LivingNpcId)
     {
         ActiveMemoryDescription = MoveTemp(NewMemoryDescription);
+        ++MemoryRewriteCount;
+        OnAshenMemoryRewritten.Broadcast(this, ActiveMemoryDescription, MemoryRewriteCount);
     }
 }
 
@@ -71,6 +73,7 @@ void AAshenNPCCharacter::RewriteLivingMemory(const FText& NewMemoryDescription, 
         LivingNpcId = FGuid::NewGuid();
     }
 
+    const int32 PrevCount = MemoryRewriteCount;
     ActiveMemoryDescription = NewMemoryDescription;
     if (UEdrathNarrativeSubsystem* NarrativeSys = GetNarrativeSubsystem())
     {
@@ -96,6 +99,21 @@ void AAshenNPCCharacter::RewriteLivingMemory(const FText& NewMemoryDescription, 
                 }
             }
         }
+    }
+
+    if (MemoryRewriteCount == PrevCount)
+    {
+        ++MemoryRewriteCount;
+        OnAshenMemoryRewritten.Broadcast(this, ActiveMemoryDescription, MemoryRewriteCount);
+    }
+}
+
+void AAshenNPCCharacter::RestoreOriginalLivingMemory()
+{
+    ActiveMemoryDescription = InitialMemoryDescription;
+    if (UEdrathNarrativeSubsystem* NarrativeSys = GetNarrativeSubsystem())
+    {
+        NarrativeSys->MutateLivingNpcMemory(LivingNpcId, InitialMemoryDescription);
     }
 }
 

@@ -84,6 +84,12 @@ FText ASettlementVillagerCharacter::GetContextualDialogue() const
     return NormalDayDialogue;
 }
 
+bool ASettlementVillagerCharacter::IsAwareLoopBroken() const
+{
+    const UEdrathNarrativeSubsystem* NarrativeSys = GetNarrativeSubsystem();
+    return NarrativeSys && NarrativeSys->IsSettlementLoopBroken();
+}
+
 UEdrathNarrativeSubsystem* ASettlementVillagerCharacter::GetNarrativeSubsystem() const
 {
     if (const UWorld* World = GetWorld())

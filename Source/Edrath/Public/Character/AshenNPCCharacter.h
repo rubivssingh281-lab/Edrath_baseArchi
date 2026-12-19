@@ -9,6 +9,7 @@ class USphereComponent;
 class UEdrathNarrativeSubsystem;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnAshenNpcSpokenSignature, class AAshenNPCCharacter*, Npc, AActor*, Interactor, const FText&, CurrentMemoryLine);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnAshenMemoryRewrittenSignature, class AAshenNPCCharacter*, Npc, const FText&, RewrittenMemoryLine, int32, TotalRewriteCount);
 
 /**
  * AAshenNPCCharacter
@@ -45,11 +46,24 @@ public:
     UPROPERTY(BlueprintAssignable, Category="Edrath|AshenExpanse|Events")
     FOnAshenNpcSpokenSignature OnAshenNpcSpoken;
 
+    UPROPERTY(BlueprintAssignable, Category="Edrath|AshenExpanse|Events")
+    FOnAshenMemoryRewrittenSignature OnAshenMemoryRewritten;
+
     UFUNCTION(BlueprintCallable, Category="Edrath|AshenExpanse")
     void RewriteLivingMemory(const FText& NewMemoryDescription, bool bSyncToCloud = false);
 
+    /** Restores the Ashen witness's baseline InitialMemoryDescription. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|AshenExpanse")
+    void RestoreOriginalLivingMemory();
+
     UFUNCTION(BlueprintPure, Category="Edrath|AshenExpanse")
     FText GetCurrentLivingMemory() const;
+
+    UFUNCTION(BlueprintPure, Category="Edrath|AshenExpanse")
+    bool HasMemoryBeenRewritten() const { return MemoryRewriteCount > 0; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|AshenExpanse")
+    int32 GetMemoryRewriteCount() const { return MemoryRewriteCount; }
 
     UFUNCTION()
     void HandleLivingNpcMemoryMutated(FGuid MutatedNpcId, FText NewMemoryDescription);
@@ -62,4 +76,5 @@ public:
 
 private:
     UEdrathNarrativeSubsystem* GetNarrativeSubsystem() const;
+    int32 MemoryRewriteCount = 0;
 };
