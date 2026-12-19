@@ -22,6 +22,19 @@ const TArray<TWeakObjectPtr<APossibilityShiftActor>>& APossibilityShiftActor::Ge
     return GRegisteredShiftActors;
 }
 
+int32 APossibilityShiftActor::GetRegisteredShiftActorCount()
+{
+    int32 LiveCount = 0;
+    for (const TWeakObjectPtr<APossibilityShiftActor>& Ptr : GRegisteredShiftActors)
+    {
+        if (Ptr.IsValid())
+        {
+            ++LiveCount;
+        }
+    }
+    return LiveCount;
+}
+
 void APossibilityShiftActor::BeginPlay()
 {
     Super::BeginPlay();
@@ -47,4 +60,5 @@ void APossibilityShiftActor::ApplyTimelineState(ETimelineState NewState)
     PresentTimelineMesh->SetCollisionEnabled(bRejected ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
     RejectedTimelineMesh->SetVisibility(bRejected, true);
     RejectedTimelineMesh->SetCollisionEnabled(bRejected ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+    OnTimelineStateApplied.Broadcast(CurrentState);
 }

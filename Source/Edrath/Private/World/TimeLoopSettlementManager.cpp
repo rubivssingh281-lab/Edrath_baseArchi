@@ -11,36 +11,46 @@ ATimeLoopSettlementManager::ATimeLoopSettlementManager()
 void ATimeLoopSettlementManager::BeginPlay()
 {
     Super::BeginPlay();
-    if (GetWorld() && GetWorld()->GetGameInstance())
+    ResolveNarrativeSubsystem();
+}
+
+UEdrathNarrativeSubsystem* ATimeLoopSettlementManager::ResolveNarrativeSubsystem() const
+{
+    if (!NarrativeSubsystem.IsValid() && GetWorld() && GetWorld()->GetGameInstance())
     {
         NarrativeSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathNarrativeSubsystem>();
     }
+    return NarrativeSubsystem.Get();
 }
 
 void ATimeLoopSettlementManager::AdvanceSettlementDay()
 {
-    if (NarrativeSubsystem.IsValid())
+    if (UEdrathNarrativeSubsystem* Narrative = ResolveNarrativeSubsystem())
     {
-        NarrativeSubsystem->AdvanceSettlementDay();
+        Narrative->AdvanceSettlementDay();
+        OnSettlementDayAdvanced.Broadcast(GetCurrentSettlementDay(), GetRemainingLoopDays());
     }
 }
 
 void ATimeLoopSettlementManager::BreakSettlementLoop()
 {
-    if (NarrativeSubsystem.IsValid())
+    if (UEdrathNarrativeSubsystem* Narrative = ResolveNarrativeSubsystem())
     {
-        NarrativeSubsystem->BreakAct1SettlementLoop();
+        Narrative->BreakAct1SettlementLoop();
+        OnSettlementLoopBroken.Broadcast();
     }
 }
 
 bool ATimeLoopSettlementManager::IsLoopBroken() const
 {
-    return NarrativeSubsystem.IsValid() && NarrativeSubsystem->IsSettlementLoopBroken();
+    const UEdrathNarrativeSubsystem* Narrative = ResolveNarrativeSubsystem();
+    return Narrative && Narrative->IsSettlementLoopBroken();
 }
 
 int32 ATimeLoopSettlementManager::GetCurrentSettlementDay() const
 {
-    return NarrativeSubsystem.IsValid() ? NarrativeSubsystem->GetCurrentSettlementLoopDay() : 1;
+    const UEdrathNarrativeSubsystem* Narrative = ResolveNarrativeSubsystem();
+    return Narrative ? Narrative->GetCurrentSettlementLoopDay() : 1;
 }
 
 int32 ATimeLoopSettlementManager::GetRemainingLoopDays() const
@@ -50,4 +60,13 @@ int32 ATimeLoopSettlementManager::GetRemainingLoopDays() const
         return 0;
     }
     return FMath::Max(0, 7 - GetCurrentSettlementDay());
+}
+
+float ATimeLoopSettlementManager::GetLoopProgressRatio() const
+{
+    if (IsLoopBroken())
+    {
+        return 1.0f;
+    }
+    return FMath::Clamp(static_cast<float>(GetCurrentSettlementDay()) / 7.0f, 0.0f, 1.0f);
 }
