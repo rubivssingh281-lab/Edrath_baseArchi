@@ -39,6 +39,21 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Campaign")
     bool SaveCampaignCheckpoint(const FString& SlotName = TEXT("Edrath_ActCheckpoint"));
 
+    /** Normalized campaign progression across Acts 1-6 [0.0 .. 1.0]. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Campaign")
+    float GetCampaignProgressRatio() const { return FMath::Clamp(static_cast<float>(CurrentActNumber) / 6.0f, 0.0f, 1.0f); }
+
+    /** Returns true once at least one checkpoint save succeeded in this session. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Campaign")
+    bool HasSavedCheckpoint() const { return !LastCheckpointSlotName.IsEmpty(); }
+
+    /** Returns the slot name of the latest successful checkpoint save. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Campaign")
+    FString GetLastCheckpointSlotName() const { return LastCheckpointSlotName; }
+
     /** DRY helper invoked by Act Directors to keep Narrative chapter, Weather & AuthGameMode synced. */
     static void SyncCampaignActForWorld(UWorld* World, int32 ActNumber, EEdrathRegion PrimaryRegion);
+
+private:
+    FString LastCheckpointSlotName;
 };

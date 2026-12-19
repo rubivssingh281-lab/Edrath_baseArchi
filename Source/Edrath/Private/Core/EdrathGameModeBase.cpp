@@ -63,7 +63,12 @@ bool AEdrathGameModeBase::SaveCampaignCheckpoint(const FString& SlotName)
     {
         if (UEdrathSaveSubsystem* SaveSys = GI->GetSubsystem<UEdrathSaveSubsystem>())
         {
-            return SaveSys->SaveGameToSlot(SlotName, 0);
+            const bool bSaved = SaveSys->SaveGameToSlot(SlotName, 0);
+            if (bSaved)
+            {
+                LastCheckpointSlotName = SlotName;
+            }
+            return bSaved;
         }
     }
     return false;

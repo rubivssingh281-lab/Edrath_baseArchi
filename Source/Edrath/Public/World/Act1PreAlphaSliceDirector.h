@@ -144,6 +144,10 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|PreAlpha")
     bool IsPreAlphaCompleted() const { return CurrentZone == EPreAlphaZoneState::PreAlphaCompleted; }
 
+    /** Normalized Act 1 Pre-Alpha progression across Zones 1-5 [0.0 .. 1.0]. */
+    UFUNCTION(BlueprintPure, Category="Edrath|PreAlpha")
+    float GetAct1CompletionRatio() const { return FMath::Clamp(static_cast<float>(static_cast<uint8>(CurrentZone)) / 5.0f, 0.0f, 1.0f); }
+
 protected:
     UFUNCTION()
     void HandleBeliefWeightChanged(FGameplayTag BuildingTag, float NewBeliefWeight);

@@ -68,6 +68,10 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Act3")
     bool IsAct3Completed() const { return CurrentState == EAct3HollowgreenState::Act3Completed; }
 
+    /** Normalized Act 3 progression across Hollowgreen echoes and Ilyra resolution [0.0 .. 1.0]. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Act3")
+    float GetAct3CompletionRatio() const;
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|Act3")
     FOnAct3EchoDiscoveredSignature OnEchoDiscovered;
 

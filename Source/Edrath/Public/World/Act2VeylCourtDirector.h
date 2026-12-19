@@ -81,6 +81,14 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Act2")
     bool IsAct2Completed() const { return CurrentState == EAct2VeylState::Act2Completed; }
 
+    /** Returns count of inspected Veyl murder scenes (0..3). */
+    UFUNCTION(BlueprintPure, Category="Edrath|Act2")
+    int32 GetInspectedMurderCount() const { return (bBeggarInspected ? 1 : 0) + (bGeneralInspected ? 1 : 0) + (bUnbornChildInspected ? 1 : 0); }
+
+    /** Normalized Act 2 progression across Veyl court investigation stages [0.0 .. 1.0]. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Act2")
+    float GetAct2CompletionRatio() const { return FMath::Clamp(static_cast<float>(static_cast<uint8>(CurrentState)) / 5.0f, 0.0f, 1.0f); }
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Act2|Clues")
     FGameplayTag BeggarClueTag;
 

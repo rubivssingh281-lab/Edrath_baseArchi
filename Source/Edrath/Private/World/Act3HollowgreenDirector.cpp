@@ -57,7 +57,7 @@ bool AAct3HollowgreenDirector::RegisterEchoDiscovery(EKaelLifeEchoArchetype Echo
         {
             if (UKaelModularRigComponent* RigComp = KaelCharacter->FindComponentByClass<UKaelModularRigComponent>())
             {
-                RigComp->EquipOutfitPreset(EchoArchetype);
+                RigComp->SetLifeEchoArchetype(EchoArchetype);
             }
         }
 
@@ -128,6 +128,21 @@ bool AAct3HollowgreenDirector::ConfrontIlyra(bool bAcceptTruth)
 bool AAct3HollowgreenDirector::HasDiscoveredEcho(EKaelLifeEchoArchetype EchoArchetype) const
 {
     return DiscoveredEchoes.Contains(EchoArchetype);
+}
+
+float AAct3HollowgreenDirector::GetAct3CompletionRatio() const
+{
+    if (CurrentState == EAct3HollowgreenState::Act3Completed)
+    {
+        return 1.0f;
+    }
+    if (CurrentState == EAct3HollowgreenState::ArrivalAtHollowgreen)
+    {
+        return 0.0f;
+    }
+    const float EchoFraction = FMath::Clamp(static_cast<float>(DiscoveredEchoes.Num()) / 3.0f, 0.0f, 1.0f) * 0.75f;
+    const float StateFraction = (CurrentState == EAct3HollowgreenState::IlyraConfrontation) ? 0.15f : 0.10f;
+    return FMath::Clamp(EchoFraction + StateFraction, 0.0f, 0.99f);
 }
 
 void AAct3HollowgreenDirector::SetState(EAct3HollowgreenState NewState)
