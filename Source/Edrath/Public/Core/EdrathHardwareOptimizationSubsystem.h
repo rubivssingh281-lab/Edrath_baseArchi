@@ -165,6 +165,18 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Performance|VRAM")
     float GetVRAMSafetyThresholdMB() const { return static_cast<float>(VRAMCeilingMB) * 0.90f; }
 
+    /** Total VRAM allocated across streaming, Nanite, VSM, Lumen, and fixed pools (MB). */
+    UFUNCTION(BlueprintPure, Category="Edrath|Performance|VRAM")
+    int32 GetTotalVRAMAllocatedMB() const { return VRAMBudget.GetTotalAllocatedMB(); }
+
+    /** Remaining safe VRAM headroom below the detected GPU ceiling (MB). */
+    UFUNCTION(BlueprintPure, Category="Edrath|Performance|VRAM")
+    int32 GetVRAMHeadroomMB() const { return FMath::Max(0, VRAMCeilingMB - VRAMBudget.GetTotalAllocatedMB()); }
+
+    /** Returns true if total budgeted VRAM exceeds the 90% sentinel threshold. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Performance|VRAM")
+    bool IsVRAMOverBudget() const { return static_cast<float>(VRAMBudget.GetTotalAllocatedMB()) > GetVRAMSafetyThresholdMB(); }
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|Performance|VRAM")
     FOnVRAMEmergencyRecoverySignature OnVRAMEmergencyRecovery;
 

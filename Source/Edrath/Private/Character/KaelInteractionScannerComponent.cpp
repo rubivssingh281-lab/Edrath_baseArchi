@@ -18,14 +18,49 @@ UKaelInteractionScannerComponent::UKaelInteractionScannerComponent()
 void UKaelInteractionScannerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+    if (bScanningPaused)
+    {
+        UpdateTickDormancy();
+        return;
+    }
     ScanForInteractables();
+}
+
+void UKaelInteractionScannerComponent::UpdateTickDormancy()
+{
+    SetComponentTickEnabled(!bScanningPaused);
+}
+
+void UKaelInteractionScannerComponent::SetScanningPaused(bool bPaused)
+{
+    bScanningPaused = bPaused;
+    if (bScanningPaused)
+    {
+        ClearFocusedInteractable();
+    }
+    UpdateTickDormancy();
+}
+
+void UKaelInteractionScannerComponent::ClearFocusedInteractable()
+{
+    if (FocusedInteractable.IsValid())
+    {
+        FocusedInteractable.Reset();
+        PushFocusToHUD(nullptr);
+        OnFocusedInteractableChanged.Broadcast(nullptr);
+    }
+}
+
+void UKaelInteractionScannerComponent::SetInteractionScanRadius(float NewRadius)
+{
+    InteractionScanRadius = FMath::Clamp(NewRadius, 50.0f, 1200.0f);
 }
 
 AActor* UKaelInteractionScannerComponent::ScanForInteractables()
 {
     AActor* OwnerActor = GetOwner();
     UWorld* World = GetWorld();
-    if (!OwnerActor || !World)
+    if (bScanningPaused || !OwnerActor || !World)
     {
         return nullptr;
     }

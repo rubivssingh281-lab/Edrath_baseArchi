@@ -39,6 +39,21 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Interaction")
     AActor* GetFocusedInteractable() const { return FocusedInteractable.Get(); }
 
+    /** Pauses or resumes interaction overlap scans (e.g., while modal dialogues or cutscenes are open). */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Interaction")
+    void SetScanningPaused(bool bPaused);
+
+    /** Clears current focused interactable and resets HUD inspection prompt. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Interaction")
+    void ClearFocusedInteractable();
+
+    /** Adjusts the spatial overlap scan radius cleanly. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Interaction")
+    void SetInteractionScanRadius(float NewRadius);
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Interaction")
+    bool IsScanningPaused() const { return bScanningPaused; }
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Interaction")
     float InteractionScanRadius = 320.0f;
 
@@ -50,6 +65,8 @@ public:
 
 private:
     void PushFocusToHUD(AActor* TargetActor);
+    void UpdateTickDormancy();
 
     TWeakObjectPtr<AActor> FocusedInteractable;
+    bool bScanningPaused = false;
 };
