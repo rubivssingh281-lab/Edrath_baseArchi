@@ -75,6 +75,7 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 33** | **GitHub Copilot Customization Stack, Adaptive Tick Dormancy, Audio/Save Refactor & MemoryAPI Typing/Observability** | `.github/instructions/*`, `.github/agents/*`, `.github/prompts/*`, `copilot-setup-steps.yml`, `dependabot.yml`, `UEdrathDualCameraComponent`, `AEdrathCompanionAIController`, `AKaelCharacter`, `Services/MemoryAPI/` | `ValidateProjectIntegrity.ps1` Check #11, `test_openapi_metadata_and_tags_exposed`, `FEdrathDualCameraCompanionDormancyAndAudioTest` |
 | **Phase 34** | **Chained 3-Hit Melee Sweep, Stamina Regen, Boss Poise Counterplay, Interior Acoustics & Boss/Combo HUD** | `UEdrathEchoCombatComponent`, `AKaelCharacter`, `UBlackClockComponent`, `ABattlefieldWraithCharacter`, `AMaevraPursuerBossCharacter`, `AFirstArchivistBossCharacter`, `AEdrathInteriorTransitionVolume`, `UKaelTerrainAdaptationComponent`, `AEdrathHUD` | `FEdrathStage12CombatBossAndTerrainSystemsTest` (`53` unique suites) |
 | **Phase 35** | **Quest Journal Queries, Island Discovery, Live Widget Delegates, Timeline Audio Sync & Shader VFX** | `UEdrathQuestSubsystem`, `AUnwrittenIslandSpawner`, `UBlackClockWidget`, `UEchoCombatBufferWidget`, `UBlackClockComponent`, `AEdrathCompanionCharacter`, `Shaders/*.usf`, `UEdrathVisualFXSubsystem` | `FEdrathStage13QuestWidgetAudioCompanionAndVFXTest` (`54` unique suites) |
+| **Phase 36** | **Scanner Dormancy, VRAM Telemetry, World/NPC Events, Act 1–3 Progress APIs & Save/UI Polish** | `UKaelInteractionScannerComponent`, `UEdrathHardwareOptimizationSubsystem`, `APossibilityShiftActor`, `ATimeLoopSettlementManager`, `AAshenNPCCharacter`, `ASettlementVillagerCharacter`, `Act1`–`Act3` Directors, `AEdrathGameModeBase`, `UEdrathReticleWidget`, `UForensicLedgerWidget`, `UEdrathSaveSubsystem` | `FEdrathStage14CampaignDirectorsNPCsAndWidgetsTest` (`55` unique suites) |
 
 ---
 
@@ -2045,3 +2046,19 @@ Delivered quest completion tracking, Unwritten Sea island discovery, live HUD/Bl
 | **4** | `feat(companions): add Maevra restoration progress tracking, betrayal risk guard, and trust pacification` | `AEdrathCompanionCharacter::ReceivePacificationGift`, `IsAtHighBetrayalRisk`, `OnMarriageMemoryProgressUpdated` |
 | **5** | `feat(shaders,vfx): add branchless HLSL ripple/crackle helpers and CombatBattleWearAlpha MPC channel` | `Shaders/MemoryEchoGhost.usf`, `Shaders/PossibilityDissolve.usf`, `UEdrathVisualFXSubsystem::SetCombatBattleWearIntensity` |
 | **6** | `test,docs(stage13): add Stage 13 automation suite and update CHANGELOG & README` | `FEdrathStage13QuestWidgetAudioCompanionAndVFXTest` (`54` suites), `CHANGELOG.md` (`[0.29.0]`), `README.md` |
+
+---
+
+## 25. Stage 14 — Scanner Dormancy, World Loops, Campaign Progress & Save/UI Polish (Direct `main`)
+
+Delivered adaptive interaction scanner dormancy, VRAM telemetry queries, time-loop & NPC state events, Act 1–3 completion ratios + Act 3 outfit fix, Reticle/Ledger UX helpers, and validated save summaries across **7 sequential commits** directly on `main`:
+
+| Commit # | Conventional Commit Scope | Deliverables |
+| :---: | :--- | :--- |
+| **1** | `perf(interaction,vram): add adaptive scanner pause/dormancy controls and VRAM headroom telemetry` | `UKaelInteractionScannerComponent` dormancy, `UEdrathHardwareOptimizationSubsystem` headroom queries |
+| **2** | `feat(world,timeloop): add TimeLoopSettlementManager loop-progress delegates and PossibilityShift timeline events` | `ATimeLoopSettlementManager::GetLoopProgressRatio`, `APossibilityShiftActor::OnTimelineStateApplied` |
+| **3** | `feat(npcs,narrative): add AshenNPC memory-rewrite events/restore and SettlementVillager loop state helpers` | `AAshenNPCCharacter::RestoreOriginalLivingMemory`, `ASettlementVillagerCharacter::ResetCycleTalkState` |
+| **4** | `feat(campaign): fix Act 3 modular outfit call and add Act 1-3 & GameMode progress APIs` | Fixed `SetLifeEchoArchetype` call, Act 1–3 completion ratios, `AEdrathGameModeBase::GetCampaignProgressRatio` |
+| **5** | `feat(ui,forensics): add Reticle spread impulses/summary and Ledger mutated-clue helpers` | `UEdrathReticleWidget::AddReticleSpreadImpulse`, `UForensicLedgerWidget::GetMutatedCluesCount` |
+| **6** | `feat(save,world): add SaveSubsystem slot summary/validated restore and BeliefBuilding threshold override` | `UEdrathSaveSubsystem::GetActiveSaveSummaryText`, `ABeliefBuildingActor::SetExistenceBeliefThreshold` |
+| **7** | `test,docs(stage14): add Stage 14 campaign/NPC/widget automation suite and update CHANGELOG & README` | `FEdrathStage14CampaignDirectorsNPCsAndWidgetsTest` (`55` suites), `CHANGELOG.md` (`[0.30.0]`), `README.md` |

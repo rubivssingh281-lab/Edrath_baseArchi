@@ -4582,3 +4582,125 @@ bool FEdrathStage13QuestWidgetAudioCompanionAndVFXTest::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathStage14CampaignDirectorsNPCsAndWidgetsTest,
+    "Edrath.Stage14.CampaignDirectorsNPCsWidgetsAndSaveVerification",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathStage14CampaignDirectorsNPCsAndWidgetsTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UEdrathGameInstance* GameInstance = NewObject<UEdrathGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->bReplayTelemetrySpoolOnInit = false;
+    GameInstance->Init();
+
+    AKaelCharacter* Kael = TestWorld->SpawnActor<AKaelCharacter>();
+    UEdrathHardwareOptimizationSubsystem* Hardware = GameInstance->GetSubsystem<UEdrathHardwareOptimizationSubsystem>();
+    UEdrathSaveSubsystem* SaveSys = GameInstance->GetSubsystem<UEdrathSaveSubsystem>();
+    ATimeLoopSettlementManager* TimeLoopMgr = TestWorld->SpawnActor<ATimeLoopSettlementManager>();
+    APossibilityShiftActor* ShiftActor = TestWorld->SpawnActor<APossibilityShiftActor>();
+    AAshenNPCCharacter* AshenNpc = TestWorld->SpawnActor<AAshenNPCCharacter>();
+    ASettlementVillagerCharacter* Villager = TestWorld->SpawnActor<ASettlementVillagerCharacter>();
+    AAct2VeylCourtDirector* Act2Dir = TestWorld->SpawnActor<AAct2VeylCourtDirector>();
+    AAct3HollowgreenDirector* Act3Dir = TestWorld->SpawnActor<AAct3HollowgreenDirector>();
+    ABeliefBuildingActor* BeliefBuilding = TestWorld->SpawnActor<ABeliefBuildingActor>();
+
+    if (Kael && Kael->InteractionScannerComponent)
+    {
+        Kael->InteractionScannerComponent->SetInteractionScanRadius(420.0f);
+        Kael->InteractionScannerComponent->SetScanningPaused(true);
+        TestTrue(TEXT("Scanner reports paused state"), Kael->InteractionScannerComponent->IsScanningPaused());
+        TestFalse(TEXT("Paused scanner enters tick dormancy"), Kael->InteractionScannerComponent->IsComponentTickEnabled());
+        Kael->InteractionScannerComponent->SetScanningPaused(false);
+        TestTrue(TEXT("Unpaused scanner wakes scan tick"), Kael->InteractionScannerComponent->IsComponentTickEnabled());
+    }
+
+    if (Hardware)
+    {
+        TestTrue(TEXT("Hardware subsystem reports non-zero allocated VRAM"), Hardware->GetTotalVRAMAllocatedMB() > 0);
+        TestTrue(TEXT("Hardware headroom stays non-negative"), Hardware->GetVRAMHeadroomMB() >= 0);
+    }
+
+    if (ShiftActor)
+    {
+        TestTrue(TEXT("Live shift actor count includes spawned actor"), APossibilityShiftActor::GetRegisteredShiftActorCount() >= 1);
+        ShiftActor->ApplyTimelineState(ETimelineState::RejectedTimeline);
+        TestTrue(TEXT("IsInRejectedTimeline matches active state"), ShiftActor->IsInRejectedTimeline());
+    }
+
+    if (TimeLoopMgr)
+    {
+        TestTrue(TEXT("TimeLoop progress starts strictly positive on Day 1"), TimeLoopMgr->GetLoopProgressRatio() > 0.0f);
+        TimeLoopMgr->AdvanceSettlementDay();
+        TestEqual(TEXT("Advancing settlement day updates current day to 2"), TimeLoopMgr->GetCurrentSettlementDay(), 2);
+    }
+
+    if (AshenNpc)
+    {
+        AshenNpc->RewriteLivingMemory(FText::FromString(TEXT("Rewritten Ashen Identity")), false);
+        TestTrue(TEXT("HasMemoryBeenRewritten returns true after rewrite"), AshenNpc->HasMemoryBeenRewritten());
+        AshenNpc->RestoreOriginalLivingMemory();
+        TestEqual(TEXT("Restored memory matches initial description"),
+            AshenNpc->GetCurrentLivingMemory().ToString(), AshenNpc->InitialMemoryDescription.ToString());
+    }
+
+    if (Villager)
+    {
+        Villager->InteractWithVillager(Kael);
+        TestTrue(TEXT("Villager marks talked this cycle"), Villager->HasTalkedThisCycle());
+        Villager->ResetCycleTalkState();
+        TestFalse(TEXT("ResetCycleTalkState clears cycle flag"), Villager->HasTalkedThisCycle());
+    }
+
+    if (Act2Dir && Act3Dir && Kael)
+    {
+        Act2Dir->InitializeAct2(Kael, BeliefBuilding);
+        Act2Dir->AcceptQueenBargain();
+        Act2Dir->InspectMurderScene(EVeylMurderVictim::Beggar);
+        TestEqual(TEXT("Act2 reports 1 inspected murder"), Act2Dir->GetInspectedMurderCount(), 1);
+        TestTrue(TEXT("Act2 progress exceeds zero"), Act2Dir->GetAct2CompletionRatio() > 0.0f);
+
+        Act3Dir->InitializeAct3(Kael, nullptr);
+        Act3Dir->RegisterEchoDiscovery(EKaelLifeEchoArchetype::PlaguedHealer_Act3);
+        TestTrue(TEXT("Act3 completion ratio advances on echo discovery"), Act3Dir->GetAct3CompletionRatio() > 0.25f);
+    }
+
+    UEdrathReticleWidget* Reticle = NewObject<UEdrathReticleWidget>(TestWorld);
+    UForensicLedgerWidget* Ledger = NewObject<UForensicLedgerWidget>(TestWorld);
+    if (Reticle && Ledger)
+    {
+        Reticle->AddReticleSpreadImpulse(18.0f);
+        TestTrue(TEXT("AddReticleSpreadImpulse increases reticle spread"), Reticle->GetReticleSpread() >= 18.0f);
+        Reticle->SetInspectionPrompt(FText::FromString(TEXT("[E] Inspect")), FText::FromString(TEXT("Crypt Door")), true);
+        TestFalse(TEXT("GetActivePromptSummary returns formatted banner"), Reticle->GetActivePromptSummary().IsEmpty());
+
+        Ledger->RefreshEvidenceList();
+        TestTrue(TEXT("GetMutatedCluesCount returns non-negative count"), Ledger->GetMutatedCluesCount() >= 0);
+    }
+
+    if (BeliefBuilding)
+    {
+        BeliefBuilding->SetExistenceBeliefThreshold(0.25f);
+        TestEqual(TEXT("SetExistenceBeliefThreshold updates threshold cleanly"), BeliefBuilding->ExistenceBeliefThreshold, 0.25f);
+    }
+
+    if (SaveSys)
+    {
+        TestFalse(TEXT("GetActiveSaveSummaryText produces readable slot label"), SaveSys->GetActiveSaveSummaryText().IsEmpty());
+        TestFalse(TEXT("RestoreSaveSlotIfValid safely rejects missing slot"),
+            SaveSys->RestoreSaveSlotIfValid(TEXT("NonExistentStage14Slot"), 0));
+    }
+
+    GameInstance->bFlushTelemetrySpoolOnShutdown = false;
+    GameInstance->Shutdown();
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+

@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.30.0] - 2026-12-19
+
+### Added & Integrated (Phase 36 Scanner Dormancy, World Timeline Events, Campaign Progress & Forensic/Save Polish)
+- **Interaction & VRAM Telemetry (`UKaelInteractionScannerComponent`, `UEdrathHardwareOptimizationSubsystem`)**:
+  - Added `SetScanningPaused`, `ClearFocusedInteractable`, `SetInteractionScanRadius`, and adaptive tick dormancy to `UKaelInteractionScannerComponent`.
+  - Exposed `GetTotalVRAMAllocatedMB()`, `GetVRAMHeadroomMB()`, and `IsVRAMOverBudget()` Blueprint queries on `UEdrathHardwareOptimizationSubsystem`.
+- **World Loops, NPCs & Campaign Directors (`APossibilityShiftActor`, `ATimeLoopSettlementManager`, `AAshenNPCCharacter`, `ASettlementVillagerCharacter`, `Act1`–`Act3` Directors, `AEdrathGameModeBase`)**:
+  - Added `OnTimelineStateApplied`/`GetRegisteredShiftActorCount`/`IsInRejectedTimeline` on `APossibilityShiftActor` and `OnSettlementDayAdvanced`/`OnSettlementLoopBroken`/`GetLoopProgressRatio` on `ATimeLoopSettlementManager`.
+  - Added `OnAshenMemoryRewritten`/`HasMemoryBeenRewritten`/`RestoreOriginalLivingMemory` on `AAshenNPCCharacter`, `ResetCycleTalkState`/`IsAwareLoopBroken` on `ASettlementVillagerCharacter`, and `BeliefBuildingActor::SetExistenceBeliefThreshold`.
+  - Fixed `AAct3HollowgreenDirector::RegisterEchoDiscovery` calling `SetLifeEchoArchetype`, and added `GetAct1CompletionRatio`, `GetAct2CompletionRatio`, `GetAct3CompletionRatio`, and `AEdrathGameModeBase::GetCampaignProgressRatio`.
+- **Reticle, Forensic Ledger & Save UX (`UEdrathReticleWidget`, `UForensicLedgerWidget`, `UEdrathSaveSubsystem`)**:
+  - Added `AddReticleSpreadImpulse`/`GetActivePromptSummary`/`IsTelegraphVisible`, `GetMutatedCluesCount`/`SelectFirstFilteredEvidence`, and `GetActiveSaveSummaryText`/`RestoreSaveSlotIfValid`.
+- **Verification**:
+  - Added `FEdrathStage14CampaignDirectorsNPCsAndWidgetsTest` (`55` unique UE automation suites).
+
 ## [0.29.0] - 2026-12-18
 
 ### Added & Integrated (Phase 35 Quest Journal Queries, Live Widget Delegates, Audio/Weather Integration & Shader VFX)
