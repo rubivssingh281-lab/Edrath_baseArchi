@@ -172,3 +172,20 @@ void UEdrathReticleWidget::SetReticleSpread(float InSpread)
 {
     CurrentSpread = FMath::Clamp(InSpread, 0.0f, 100.0f);
 }
+
+void UEdrathReticleWidget::AddReticleSpreadImpulse(float ImpulseAmount)
+{
+    CurrentSpread = FMath::Clamp(CurrentSpread + FMath::Max(0.0f, ImpulseAmount), 0.0f, 100.0f);
+}
+
+FText UEdrathReticleWidget::GetActivePromptSummary() const
+{
+    if (!bHasInspectionPrompt)
+    {
+        return FText::GetEmpty();
+    }
+    return FText::Format(
+        NSLOCTEXT("EdrathUI", "PromptSummaryFmt", "{0}: {1}"),
+        CurrentTargetName,
+        CurrentActionPrompt);
+}

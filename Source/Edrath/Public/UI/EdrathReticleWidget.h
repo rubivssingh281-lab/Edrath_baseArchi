@@ -59,6 +59,17 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|UI|Reticle")
     void SetReticleSpread(float InSpread);
 
+    /** Adds an additive combat spread kick clamped within [0.0 .. 100.0]. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|UI|Reticle")
+    void AddReticleSpreadImpulse(float ImpulseAmount);
+
+    /** Returns combined prompt banner text ("Target: Action") when active. */
+    UFUNCTION(BlueprintPure, Category="Edrath|UI|Reticle")
+    FText GetActivePromptSummary() const;
+
+    UFUNCTION(BlueprintPure, Category="Edrath|UI|Reticle")
+    bool IsTelegraphVisible() const { return bTelegraphVisible; }
+
     UFUNCTION(BlueprintPure, Category="Edrath|UI|Reticle")
     EEdrathReticleMode GetReticleMode() const { return CurrentMode; }
 

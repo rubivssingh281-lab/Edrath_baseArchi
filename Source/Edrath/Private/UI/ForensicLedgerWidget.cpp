@@ -149,6 +149,28 @@ int32 UForensicLedgerWidget::GetTwistCluesCount() const
     return Count;
 }
 
+int32 UForensicLedgerWidget::GetMutatedCluesCount() const
+{
+    int32 Count = 0;
+    for (const FEdrathEvidenceRecord& Record : CachedRecords)
+    {
+        if (Record.MutationVersion > 1)
+        {
+            ++Count;
+        }
+    }
+    return Count;
+}
+
+bool UForensicLedgerWidget::SelectFirstFilteredEvidence()
+{
+    if (FilteredRecords.IsEmpty())
+    {
+        return false;
+    }
+    return SelectEvidenceByTag(FilteredRecords[0].EvidenceTag);
+}
+
 void UForensicLedgerWidget::UpdateDetailView(const FEdrathEvidenceRecord& Record)
 {
     if (EvidenceTitleLabel)

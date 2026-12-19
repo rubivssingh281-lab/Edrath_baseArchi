@@ -55,6 +55,18 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|UI|ForensicLedger")
     int32 GetTwistCluesCount() const;
 
+    /** Returns count of cached forensic records that have been mutated beyond revision 1. */
+    UFUNCTION(BlueprintPure, Category="Edrath|UI|ForensicLedger")
+    int32 GetMutatedCluesCount() const;
+
+    /** Returns mutation revision of the currently selected evidence record (or 0 if none). */
+    UFUNCTION(BlueprintPure, Category="Edrath|UI|ForensicLedger")
+    int32 GetSelectedEvidenceVersion() const { return bHasSelection ? SelectedRecord.MutationVersion : 0; }
+
+    /** Selects the first record matching the currently active filter mode. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|UI|ForensicLedger")
+    bool SelectFirstFilteredEvidence();
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|UI|ForensicLedger")
     FOnForensicEvidenceSelected OnEvidenceSelected;
 
