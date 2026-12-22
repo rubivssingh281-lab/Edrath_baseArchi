@@ -83,6 +83,9 @@ bool UMemoryDialogueWidget::ChooseOption(int32 ChoiceIndex)
         return false;
     }
 
+    ++SelectedChoiceCount;
+    LastSelectedChoiceText = CurrentChoices[ChoiceIndex];
+
     if (bSyncChoicesToMemoryApi && !BoundCharacterId.IsNone())
     {
         if (UGameInstance* GI = GetGameInstance())
@@ -114,6 +117,8 @@ void UMemoryDialogueWidget::Dismiss()
     CurrentChoices.Empty();
     BoundCharacterId = NAME_None;
     bSyncChoicesToMemoryApi = false;
+    SelectedChoiceCount = 0;
+    LastSelectedChoiceText = FText::GetEmpty();
 
     SetVisibility(ESlateVisibility::Collapsed);
     OnDialogueClosed.Broadcast();

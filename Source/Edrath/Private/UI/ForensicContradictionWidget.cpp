@@ -234,3 +234,27 @@ bool UForensicContradictionWidget::HasBreakthroughBeenResolved(FGameplayTag Brea
 {
     return ResolvedBreakthroughs.Contains(BreakthroughTag);
 }
+
+bool UForensicContradictionWidget::HasMatchingContradictionRule(FGameplayTag ClueA, FGameplayTag ClueB) const
+{
+    if (!ClueA.IsValid() || !ClueB.IsValid())
+    {
+        return false;
+    }
+    for (const FContradictionDeductionRule& Rule : DeductionRules)
+    {
+        const bool bMatchForward = (ClueA == Rule.PrimaryClueTag && ClueB == Rule.ContradictoryClueTag);
+        const bool bMatchReverse = (ClueA == Rule.ContradictoryClueTag && ClueB == Rule.PrimaryClueTag);
+        if (bMatchForward || bMatchReverse)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void UForensicContradictionWidget::ResetContradictionProgress()
+{
+    ResolvedBreakthroughs.Reset();
+    ClearDeductionSlots();
+}

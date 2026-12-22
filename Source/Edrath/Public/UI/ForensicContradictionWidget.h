@@ -92,6 +92,18 @@ public:
             : 0.0f;
     }
 
+    /** Returns number of deduction rules not yet solved by the player. */
+    UFUNCTION(BlueprintPure, Category="Edrath|UI|Deduction")
+    int32 GetUnresolvedRuleCount() const { return FMath::Max(0, DeductionRules.Num() - ResolvedBreakthroughs.Num()); }
+
+    /** Returns true if any registered deduction rule pairs ClueA and ClueB in either order. */
+    UFUNCTION(BlueprintPure, Category="Edrath|UI|Deduction")
+    bool HasMatchingContradictionRule(FGameplayTag ClueA, FGameplayTag ClueB) const;
+
+    /** Clears both resolved breakthroughs and active slots for replay or chapter reset. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|UI|Deduction")
+    void ResetContradictionProgress();
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|UI|Deduction")
     FOnContradictionResolvedEvent OnContradictionResolved;
 
