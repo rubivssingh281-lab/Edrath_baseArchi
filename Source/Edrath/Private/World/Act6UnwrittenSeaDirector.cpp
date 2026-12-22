@@ -157,3 +157,18 @@ void AAct6UnwrittenSeaDirector::SetState(EAct6UnwrittenSeaState NewState)
         OnAct6StateChanged.Broadcast(CurrentState);
     }
 }
+
+bool AAct6UnwrittenSeaDirector::IsFourthEndingUnlocked() const
+{
+    if (const UWorld* World = GetWorld())
+    {
+        if (const UGameInstance* GI = World->GetGameInstance())
+        {
+            if (const UEdrathNarrativeSubsystem* Narrative = GI->GetSubsystem<UEdrathNarrativeSubsystem>())
+            {
+                return Narrative->HasUnlockedFourthPath();
+            }
+        }
+    }
+    return false;
+}

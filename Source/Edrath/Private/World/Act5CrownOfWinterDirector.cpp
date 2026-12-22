@@ -106,6 +106,7 @@ bool AAct5CrownOfWinterDirector::CommitOntologicalChoice(bool bAgreeToDestroyArc
     }
 
     bChoiceCommitted = true;
+    bAgreedToDestroyArchive = bAgreeToDestroyArchive;
     if (GetWorld() && GetWorld()->GetGameInstance())
     {
         if (UEdrathTelemetrySubsystem* Telemetry = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathTelemetrySubsystem>())
