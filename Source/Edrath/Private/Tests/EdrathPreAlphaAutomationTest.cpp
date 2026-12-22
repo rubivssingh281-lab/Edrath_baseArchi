@@ -69,6 +69,7 @@
 #include "Narrative/MemoryReconstructionAnchor.h"
 #include "Core/EdrathGameModeBase.h"
 #include "Core/EdrathGameInstance.h"
+#include "EdrathPlatformSubsystem.h"
 #include "Core/EdrathNetworkUtils.h"
 #include "World/TimeLoopSettlementManager.h"
 #include "HAL/FileManager.h"
@@ -4696,6 +4697,110 @@ bool FEdrathStage14CampaignDirectorsNPCsAndWidgetsTest::RunTest(const FString&)
         TestFalse(TEXT("GetActiveSaveSummaryText produces readable slot label"), SaveSys->GetActiveSaveSummaryText().IsEmpty());
         TestFalse(TEXT("RestoreSaveSlotIfValid safely rejects missing slot"),
             SaveSys->RestoreSaveSlotIfValid(TEXT("NonExistentStage14Slot"), 0));
+    }
+
+    GameInstance->bFlushTelemetrySpoolOnShutdown = false;
+    GameInstance->Shutdown();
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathStage15LateGameDirectorsPlatformAndUIExtensionTest,
+    "Edrath.Stage15.LateGameDirectorsPlatformRigAndDialogueVerification",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathStage15LateGameDirectorsPlatformAndUIExtensionTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UEdrathGameInstance* GameInstance = NewObject<UEdrathGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->bReplayTelemetrySpoolOnInit = false;
+    GameInstance->Init();
+
+    AKaelCharacter* Kael = TestWorld->SpawnActor<AKaelCharacter>();
+    ANhalFactionManager* NhalMgr = TestWorld->SpawnActor<ANhalFactionManager>();
+    AAct4NhalDirector* Act4Dir = TestWorld->SpawnActor<AAct4NhalDirector>();
+    AAct5CrownOfWinterDirector* Act5Dir = TestWorld->SpawnActor<AAct5CrownOfWinterDirector>();
+    AAct6UnwrittenSeaDirector* Act6Dir = TestWorld->SpawnActor<AAct6UnwrittenSeaDirector>();
+    ADragonMemoryHoardActor* DragonHoard = TestWorld->SpawnActor<ADragonMemoryHoardActor>();
+    UEdrathPlatformSubsystem* Platform = GameInstance->GetSubsystem<UEdrathPlatformSubsystem>();
+    UEdrathAudioSubsystem* Audio = GameInstance->GetSubsystem<UEdrathAudioSubsystem>();
+    UEdrathTerrainSubsystem* Terrain = GameInstance->GetSubsystem<UEdrathTerrainSubsystem>();
+
+    if (NhalMgr && Act4Dir)
+    {
+        Act4Dir->InitializeAct4(Kael, NhalMgr);
+        Act4Dir->AdjustFactionStanding(NhalMgr->RestorationistsFactionTag, 25);
+        TestEqual(TEXT("Nhal dominant faction is Restorationists"),
+            NhalMgr->GetDominantFactionTag(), NhalMgr->RestorationistsFactionTag);
+        TestTrue(TEXT("First non-reconciled betrayal choice commits"), Act4Dir->ResolveCompanionBetrayal(TEXT("Ilyra"), false));
+        TestFalse(TEXT("Duplicate betrayal resolution is blocked once committed"), Act4Dir->ResolveCompanionBetrayal(TEXT("Ilyra"), true));
+        TestTrue(TEXT("Act4 completion ratio tracks progression"), Act4Dir->GetAct4CompletionRatio() > 0.0f);
+    }
+
+    if (Act5Dir && Act6Dir)
+    {
+        Act5Dir->InitializeAct5(Kael, nullptr);
+        Act5Dir->InfiltrateConsciousArchive();
+        Act5Dir->ConductArchiveDialogue(true);
+        Act5Dir->CommitOntologicalChoice(true);
+        TestTrue(TEXT("Act5 records DestroyArchive ontological commitment"), Act5Dir->DidCommitDestroyArchive());
+        TestEqual(TEXT("Act5 completion ratio reaches 1.0"), Act5Dir->GetAct5CompletionRatio(), 1.0f);
+
+        Act6Dir->InitializeAct6(Kael, nullptr);
+        Act6Dir->ConfrontFormerSelf(EKaelLifeEchoArchetype::PlaguedHealer_Act3);
+        TestTrue(TEXT("Act6 records confronted former self"), Act6Dir->HasConfrontedFormerSelf(EKaelLifeEchoArchetype::PlaguedHealer_Act3));
+        TestTrue(TEXT("Act6 completion ratio > 0"), Act6Dir->GetAct6CompletionRatio() > 0.0f);
+    }
+
+    if (Platform && Audio && Terrain)
+    {
+        Platform->SetTouchControlsEnabled(true);
+        TestTrue(TEXT("Platform tracks touch control state"), Platform->AreTouchControlsEnabled());
+        Platform->SetEcoBatteryMode(true);
+        TestTrue(TEXT("Eco battery mode activates eco tier"), Platform->IsEcoBatteryModeActive());
+
+        Audio->SetAcousticProfile(EEdrathAcousticProfile::TimelineDistortion);
+        TestTrue(TEXT("TimelineDistortion enables temporal flange"), Audio->IsTemporalFlangeActive());
+        TestTrue(TEXT("Snow attenuation stays quieter than shallow water"),
+            Terrain->GetSurfaceNoiseAttenuationScale(EEdrathSurfaceType::DeepSnow) <
+            Terrain->GetSurfaceNoiseAttenuationScale(EEdrathSurfaceType::WaterShallow));
+    }
+
+    if (Kael && Kael->ModularRigComponent)
+    {
+        TestTrue(TEXT("ToggleWeaponHolster switches weapon onto back socket"), Kael->ModularRigComponent->ToggleWeaponHolster());
+        TestTrue(TEXT("IsWeaponHolstered matches toggle state"), Kael->ModularRigComponent->IsWeaponHolstered());
+    }
+
+    UForensicContradictionWidget* Contradiction = NewObject<UForensicContradictionWidget>(TestWorld);
+    UMemoryDialogueWidget* Dialogue = NewObject<UMemoryDialogueWidget>(TestWorld);
+    if (Contradiction && Dialogue)
+    {
+        Contradiction->RegisterDefaultDeductionRules();
+        TestTrue(TEXT("Default contradiction rule matches QuestAct1Crypt + Twist1"),
+            Contradiction->HasMatchingContradictionRule(EdrathGameplayTags::QuestAct1Crypt, EdrathGameplayTags::Twist1));
+        Contradiction->ResetContradictionProgress();
+        TestEqual(TEXT("Reset clears resolved breakthroughs"), Contradiction->GetResolvedContradictionCount(), 0);
+
+        const TArray<FText> Choices{ FText::FromString(TEXT("Ask about the Bell")) };
+        Dialogue->DisplayDialogue(FText::FromString(TEXT("Bram")), FText::FromString(TEXT("Welcome back.")), Choices);
+        TestEqual(TEXT("Dialogue exposes choice count"), Dialogue->GetChoiceCount(), 1);
+        TestTrue(TEXT("Choosing option 0 succeeds"), Dialogue->ChooseOption(0));
+        TestEqual(TEXT("Dialogue increments selected choice count"), Dialogue->GetSelectedChoiceCount(), 1);
+    }
+
+    if (DragonHoard)
+    {
+        DragonHoard->ResolveHoardChoice(true);
+        TestFalse(TEXT("GetHoardOutcomeSummaryText describes resolved outcome"), DragonHoard->GetHoardOutcomeSummaryText().IsEmpty());
     }
 
     GameInstance->bFlushTelemetrySpoolOnShutdown = false;

@@ -78,6 +78,17 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Act6")
     int32 GetConfrontedSelvesCount() const { return ConfrontedFormerSelves.Num(); }
 
+    UFUNCTION(BlueprintPure, Category="Edrath|Act6")
+    bool HasConfrontedFormerSelf(EKaelLifeEchoArchetype EchoArchetype) const { return ConfrontedFormerSelves.Contains(EchoArchetype); }
+
+    /** Normalized Act 6 climax progression across Unwritten Sea states [0.0 .. 1.0]. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Act6")
+    float GetAct6CompletionRatio() const { return FMath::Clamp(static_cast<float>(static_cast<uint8>(CurrentState)) / 5.0f, 0.0f, 1.0f); }
+
+    /** Returns true if narrative evidence and Unwritten Sea state qualify for the Fourth Path ending. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Act6")
+    bool IsFourthEndingUnlocked() const;
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|Act6")
     FOnAct6StateChangedSignature OnAct6StateChanged;
 

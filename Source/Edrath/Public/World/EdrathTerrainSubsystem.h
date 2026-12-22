@@ -57,6 +57,10 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Terrain")
     FName GetSurfaceAudioTag(EEdrathSurfaceType SurfaceType) const;
 
+    /** Returns normalized stealth footstep noise attenuation multiplier [0.45 .. 1.15] per surface. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Terrain")
+    float GetSurfaceNoiseAttenuationScale(EEdrathSurfaceType SurfaceType) const;
+
     /** Notifies subsystem of character footstep landing to trigger global decals or particle listeners. */
     UFUNCTION(BlueprintCallable, Category="Edrath|Terrain")
     void BroadcastFootstepLanding(EEdrathSurfaceType SurfaceType, const FVector& ImpactPoint, bool bIsLeftFoot);

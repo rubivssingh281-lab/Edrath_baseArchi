@@ -112,6 +112,22 @@ FName UEdrathTerrainSubsystem::GetSurfaceAudioTag(EEdrathSurfaceType SurfaceType
     }
 }
 
+float UEdrathTerrainSubsystem::GetSurfaceNoiseAttenuationScale(EEdrathSurfaceType SurfaceType) const
+{
+    switch (SurfaceType)
+    {
+        case EEdrathSurfaceType::DeepSnow:     return 0.45f;
+        case EEdrathSurfaceType::AshenSand:    return 0.55f;
+        case EEdrathSurfaceType::DirtMud:      return 0.72f;
+        case EEdrathSurfaceType::WaterShallow: return 1.15f;
+        case EEdrathSurfaceType::Wood:         return 1.05f;
+        case EEdrathSurfaceType::Stone:        return 1.00f;
+        case EEdrathSurfaceType::FleshCorpses: return 0.90f;
+        case EEdrathSurfaceType::Default:
+        default:                               return 0.85f;
+    }
+}
+
 void UEdrathTerrainSubsystem::BroadcastFootstepLanding(EEdrathSurfaceType SurfaceType, const FVector& ImpactPoint, bool bIsLeftFoot)
 {
     OnFootstepLanded.Broadcast(SurfaceType, ImpactPoint, bIsLeftFoot);

@@ -112,6 +112,7 @@ bool UKaelModularRigComponent::SetModularMeshPart(FName SlotName, USkeletalMesh*
 
 void UKaelModularRigComponent::EquipWeaponMesh(UStaticMesh* WeaponMesh, bool bHolsteredOnBack)
 {
+    bIsWeaponHolstered = bHolsteredOnBack;
     if (bHolsteredOnBack)
     {
         if (BackHolsterComponent)
@@ -136,6 +137,20 @@ void UKaelModularRigComponent::EquipWeaponMesh(UStaticMesh* WeaponMesh, bool bHo
             BackHolsterComponent->SetVisibility(false);
         }
     }
+}
+
+bool UKaelModularRigComponent::ToggleWeaponHolster()
+{
+    bIsWeaponHolstered = !bIsWeaponHolstered;
+    if (RightHandWeaponComponent)
+    {
+        RightHandWeaponComponent->SetVisibility(!bIsWeaponHolstered);
+    }
+    if (BackHolsterComponent)
+    {
+        BackHolsterComponent->SetVisibility(bIsWeaponHolstered);
+    }
+    return bIsWeaponHolstered;
 }
 
 void UKaelModularRigComponent::EquipRelicMesh(UStaticMesh* RelicMesh)

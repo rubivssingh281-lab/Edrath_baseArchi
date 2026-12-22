@@ -51,6 +51,16 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Edrath|Platform")
     void SetTouchControlsEnabled(bool bEnable);
 
+    UFUNCTION(BlueprintPure, Category = "Edrath|Platform")
+    bool AreTouchControlsEnabled() const { return bTouchControlsEnabled; }
+
+    /** Toggles Eco battery-saver vs balanced performance tier cleanly for laptops and handhelds. */
+    UFUNCTION(BlueprintCallable, Category = "Edrath|Platform")
+    void SetEcoBatteryMode(bool bEnableEco);
+
+    UFUNCTION(BlueprintPure, Category = "Edrath|Platform")
+    bool IsEcoBatteryModeActive() const { return CurrentTier == EEdrathDeviceTier::Laptop_Battery || CurrentTier == EEdrathDeviceTier::Mobile_Low; }
+
     /** Called when the hardware scalability profile changes */
     UPROPERTY(BlueprintAssignable, Category = "Edrath|Platform")
     FOnPlatformTierChanged OnPlatformTierChanged;
@@ -65,4 +75,5 @@ private:
     EEdrathDeviceTier CurrentTier = EEdrathDeviceTier::Laptop_RTX5070;
 
     bool bIsMobile = false;
+    bool bTouchControlsEnabled = false;
 };

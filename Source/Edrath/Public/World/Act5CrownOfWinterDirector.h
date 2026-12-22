@@ -74,6 +74,16 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Act5")
     int32 GetTotalElapsedExteriorDays() const { return TotalElapsedExteriorDays; }
 
+    UFUNCTION(BlueprintPure, Category="Edrath|Act5")
+    bool HasInfiltratedArchive() const { return bArchiveInfiltrated; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Act5")
+    bool DidCommitDestroyArchive() const { return bChoiceCommitted && bAgreedToDestroyArchive; }
+
+    /** Normalized Act 5 progression across Crown of Winter states [0.0 .. 1.0]. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Act5")
+    float GetAct5CompletionRatio() const { return FMath::Clamp(static_cast<float>(static_cast<uint8>(CurrentState)) / 5.0f, 0.0f, 1.0f); }
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|Act5")
     FOnAct5StateChangedSignature OnAct5StateChanged;
 
@@ -100,4 +110,5 @@ private:
     bool bArchiveInfiltrated = false;
     bool bArchiveRequestAcknowledged = false;
     bool bChoiceCommitted = false;
+    bool bAgreedToDestroyArchive = false;
 };

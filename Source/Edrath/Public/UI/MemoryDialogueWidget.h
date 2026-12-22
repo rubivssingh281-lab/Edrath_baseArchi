@@ -62,6 +62,18 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|UI|Dialogue|Memory")
     FName GetBoundCharacterId() const { return BoundCharacterId; }
 
+    UFUNCTION(BlueprintPure, Category="Edrath|UI|Dialogue")
+    int32 GetChoiceCount() const { return CurrentChoices.Num(); }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|UI|Dialogue|Memory")
+    int32 GetBoundChapter() const { return BoundChapter; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|UI|Dialogue")
+    int32 GetSelectedChoiceCount() const { return SelectedChoiceCount; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|UI|Dialogue")
+    FText GetLastSelectedChoiceText() const { return LastSelectedChoiceText; }
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|UI|Dialogue")
     FOnDialogueChoiceSelected OnChoiceSelected;
 
@@ -91,4 +103,6 @@ private:
     int32 BoundChapter = 1;
     FString BoundTimelineState = TEXT("PresentTimeline");
     bool bSyncChoicesToMemoryApi = false;
+    int32 SelectedChoiceCount = 0;
+    FText LastSelectedChoiceText;
 };

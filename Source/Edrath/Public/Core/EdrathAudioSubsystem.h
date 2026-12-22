@@ -146,6 +146,15 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Audio")
     FEdrathAcousticSettings GetActiveAcousticSettings() const { return ActiveSettings; }
 
+    UFUNCTION(BlueprintPure, Category="Edrath|Audio")
+    float GetActiveLowPassCutoffHz() const { return ActiveSettings.LowPassCutoffHz; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Audio")
+    float GetActiveReverbWetDryMix() const { return ActiveSettings.ReverbWetDryMix; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Audio")
+    bool IsTemporalFlangeActive() const { return ActiveSettings.TemporalFlangeRateHz > 0.0f; }
+
     /** Updates the spatialized sternum ticking tempo and distortion based on clock stability ratio (0.0 to 1.0). */
     UFUNCTION(BlueprintCallable, Category="Edrath|Audio")
     void UpdateBlackClockAcousticTempo(float StabilityRatio, const FVector& SternumLocation);

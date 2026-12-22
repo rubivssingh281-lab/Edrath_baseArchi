@@ -91,6 +91,18 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Character|ModularRig")
     void EquipRelicMesh(UStaticMesh* RelicMesh);
 
+    /** Returns true when Kael's weapon is holstered on his back socket instead of drawn in hand. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Character|ModularRig")
+    bool IsWeaponHolstered() const { return bIsWeaponHolstered; }
+
+    /** Toggles weapon visibility cleanly between hand_r_weapon and spine_03_holster. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Character|ModularRig")
+    bool ToggleWeaponHolster();
+
+    /** Returns true if an outfit preset definition exists for the given Life-Echo archetype. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Character|ModularRig")
+    bool HasOutfitPresetForArchetype(EKaelLifeEchoArchetype Archetype) const { return ArchetypeOutfitPresets.Contains(Archetype); }
+
     /** Returns whether the master body mesh is valid and modular components are bound. */
     UFUNCTION(BlueprintPure, Category="Edrath|Character|ModularRig")
     bool IsModularRigInitialized() const { return MasterBodyMesh.IsValid(); }
@@ -143,4 +155,5 @@ protected:
 private:
     TWeakObjectPtr<USkeletalMeshComponent> MasterBodyMesh;
     EKaelLifeEchoArchetype CurrentArchetype = EKaelLifeEchoArchetype::ForgottenSoldier_Act1;
+    bool bIsWeaponHolstered = false;
 };

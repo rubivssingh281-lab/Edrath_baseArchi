@@ -76,6 +76,7 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 34** | **Chained 3-Hit Melee Sweep, Stamina Regen, Boss Poise Counterplay, Interior Acoustics & Boss/Combo HUD** | `UEdrathEchoCombatComponent`, `AKaelCharacter`, `UBlackClockComponent`, `ABattlefieldWraithCharacter`, `AMaevraPursuerBossCharacter`, `AFirstArchivistBossCharacter`, `AEdrathInteriorTransitionVolume`, `UKaelTerrainAdaptationComponent`, `AEdrathHUD` | `FEdrathStage12CombatBossAndTerrainSystemsTest` (`53` unique suites) |
 | **Phase 35** | **Quest Journal Queries, Island Discovery, Live Widget Delegates, Timeline Audio Sync & Shader VFX** | `UEdrathQuestSubsystem`, `AUnwrittenIslandSpawner`, `UBlackClockWidget`, `UEchoCombatBufferWidget`, `UBlackClockComponent`, `AEdrathCompanionCharacter`, `Shaders/*.usf`, `UEdrathVisualFXSubsystem` | `FEdrathStage13QuestWidgetAudioCompanionAndVFXTest` (`54` unique suites) |
 | **Phase 36** | **Scanner Dormancy, VRAM Telemetry, World/NPC Events, Act 1–3 Progress APIs & Save/UI Polish** | `UKaelInteractionScannerComponent`, `UEdrathHardwareOptimizationSubsystem`, `APossibilityShiftActor`, `ATimeLoopSettlementManager`, `AAshenNPCCharacter`, `ASettlementVillagerCharacter`, `Act1`–`Act3` Directors, `AEdrathGameModeBase`, `UEdrathReticleWidget`, `UForensicLedgerWidget`, `UEdrathSaveSubsystem` | `FEdrathStage14CampaignDirectorsNPCsAndWidgetsTest` (`55` unique suites) |
+| **Phase 37** | **Act 4–6 Director Progression, Nhal Dominance, Platform Eco Mode, Rig Holstering & Forensics/Dialogue Polish** | `Act4`–`Act6` Directors, `ANhalFactionManager`, `UEdrathPlatformSubsystem`, `UEdrathAudioSubsystem`, `UForensicContradictionWidget`, `UMemoryDialogueWidget`, `UKaelModularRigComponent`, `AMemoryFruitTreeActor`, `ADragonMemoryHoardActor` | `FEdrathStage15LateGameDirectorsPlatformAndUIExtensionTest` (`56` unique suites), PR Code Review & Merge |
 
 ---
 
@@ -2062,3 +2063,19 @@ Delivered adaptive interaction scanner dormancy, VRAM telemetry queries, time-lo
 | **5** | `feat(ui,forensics): add Reticle spread impulses/summary and Ledger mutated-clue helpers` | `UEdrathReticleWidget::AddReticleSpreadImpulse`, `UForensicLedgerWidget::GetMutatedCluesCount` |
 | **6** | `feat(save,world): add SaveSubsystem slot summary/validated restore and BeliefBuilding threshold override` | `UEdrathSaveSubsystem::GetActiveSaveSummaryText`, `ABeliefBuildingActor::SetExistenceBeliefThreshold` |
 | **7** | `test,docs(stage14): add Stage 14 campaign/NPC/widget automation suite and update CHANGELOG & README` | `FEdrathStage14CampaignDirectorsNPCsAndWidgetsTest` (`55` suites), `CHANGELOG.md` (`[0.30.0]`), `README.md` |
+
+---
+
+## 26. Stage 15 — Act 4–6 Progression, Platform Eco Mode, Forensics/Dialogue & PR Review (`feature/stage15-late-game-directors-platform-dialogue`)
+
+Completed late-game campaign progression APIs, Act 4 betrayal state fix, Eco battery mode, weapon holstering, stealth surface attenuation, MemoryFruitTree cleanup, and Forensics/Dialogue helpers across **7 sequential commits** on `feature/stage15-late-game-directors-platform-dialogue`, peer-reviewed and merged via Pull Request into `main`:
+
+| Commit # | Conventional Commit Scope | Deliverables |
+| :---: | :--- | :--- |
+| **1** | `fix(act4,nhal): fix ResolveCompanionBetrayal guard and add Act 4/Nhal faction dominance APIs` | `bBetrayalChoiceCommitted` fix, `GetAct4CompletionRatio`, `GetFactionStandingMargin`, `GetDominantFactionTag` |
+| **2** | `feat(act5,act6): add Act 5/6 progression ratios, Archive choice queries, and Fourth Ending check` | `DidCommitDestroyArchive`, `GetAct5CompletionRatio`, `GetAct6CompletionRatio`, `IsFourthEndingUnlocked` |
+| **3** | `feat(platform,audio): add Eco battery toggle, touch state tracking, and acoustic filter queries` | `UEdrathPlatformSubsystem::SetEcoBatteryMode`, `UEdrathAudioSubsystem::GetActiveLowPassCutoffHz` & flange check |
+| **4** | `feat(forensics,dialogue): add Contradiction reset/matching queries and MemoryDialogue choice tracking` | `UForensicContradictionWidget::ResetContradictionProgress`, `UMemoryDialogueWidget::GetSelectedChoiceCount` |
+| **5** | `feat(rig,terrain): add KaelModularRig holster toggle/preset checks and surface stealth noise attenuation` | `UKaelModularRigComponent::ToggleWeaponHolster`, `UEdrathTerrainSubsystem::GetSurfaceNoiseAttenuationScale` |
+| **6** | `fix(world): add MemoryFruitTree EndPlay cleanup/unload and DragonMemoryHoard summary text` | `AMemoryFruitTreeActor::ClearSpawnedMemoryArea`, `ADragonMemoryHoardActor::GetHoardOutcomeSummaryText` |
+| **7** | `test,docs(stage15): add Stage 15 late-game directors, platform & UI suite and update CHANGELOG & README` | `FEdrathStage15LateGameDirectorsPlatformAndUIExtensionTest` (`56` suites), `CHANGELOG.md` (`[0.31.0]`), `README.md` |

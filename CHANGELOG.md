@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.31.0] - 2026-12-22
+
+### Added & Integrated (Phase 37 Late-Game Act 4–6 Progression, Eco Platform Mode, Forensics/Dialogue Polish & Rig Holstering)
+- **Act 4–6 Directors & Nhal Faction Politics (`AAct4NhalDirector`, `ANhalFactionManager`, `AAct5CrownOfWinterDirector`, `AAct6UnwrittenSeaDirector`)**:
+  - Fixed `AAct4NhalDirector::ResolveCompanionBetrayal` state guard (`bBetrayalChoiceCommitted`) so non-reconciled betrayal choices cannot be overwritten, and added `GetAct4CompletionRatio()`, `GetFactionStandingMargin()`, and `GetDominantFactionTag()`.
+  - Added `GetAct5CompletionRatio()`, `DidCommitDestroyArchive()`, `GetAct6CompletionRatio()`, `HasConfrontedFormerSelf()`, and `IsFourthEndingUnlocked()`.
+- **Platform Eco Mode, Acoustic Filters & Rig/Terrain Utilities (`UEdrathPlatformSubsystem`, `UEdrathAudioSubsystem`, `UKaelModularRigComponent`, `UEdrathTerrainSubsystem`)**:
+  - Added `SetEcoBatteryMode`, `IsEcoBatteryModeActive`, and `AreTouchControlsEnabled` to `UEdrathPlatformSubsystem`, plus `GetActiveLowPassCutoffHz()`, `GetActiveReverbWetDryMix()`, and `IsTemporalFlangeActive()` to `UEdrathAudioSubsystem`.
+  - Added `ToggleWeaponHolster()`, `IsWeaponHolstered()`, and `HasOutfitPresetForArchetype()` on `UKaelModularRigComponent`, plus `GetSurfaceNoiseAttenuationScale()` on `UEdrathTerrainSubsystem`.
+- **Forensics, Dialogue & World Actors (`UForensicContradictionWidget`, `UMemoryDialogueWidget`, `AMemoryFruitTreeActor`, `ADragonMemoryHoardActor`)**:
+  - Added `GetUnresolvedRuleCount()`, `HasMatchingContradictionRule()`, and `ResetContradictionProgress()` on `UForensicContradictionWidget`, and choice/chapter getters (`GetChoiceCount()`, `GetSelectedChoiceCount()`) on `UMemoryDialogueWidget`.
+  - Added `EndPlay` / `ClearSpawnedMemoryArea()` lifecycle cleanup on `AMemoryFruitTreeActor` and `GetHoardOutcomeSummaryText()` on `ADragonMemoryHoardActor`.
+- **Verification**:
+  - Added `FEdrathStage15LateGameDirectorsPlatformAndUIExtensionTest` (`56` unique UE automation suites).
+
 ## [0.30.0] - 2026-12-19
 
 ### Added & Integrated (Phase 36 Scanner Dormancy, World Timeline Events, Campaign Progress & Forensic/Save Polish)

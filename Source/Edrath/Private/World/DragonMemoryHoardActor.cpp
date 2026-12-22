@@ -47,6 +47,17 @@ bool ADragonMemoryHoardActor::ResolveHoardChoice(bool bReturnMemoriesToCitizens)
     return true;
 }
 
+FText ADragonMemoryHoardActor::GetHoardOutcomeSummaryText() const
+{
+    if (!bIsResolved)
+    {
+        return NSLOCTEXT("Edrath", "HoardUnresolvedSummary", "Unresolved: Crystallized Memories Contained");
+    }
+    return bDragonApocalyptic
+        ? NSLOCTEXT("Edrath", "HoardReturnedSummary", "Memories Restored: Dragon Fire Rekindled")
+        : NSLOCTEXT("Edrath", "HoardPreservedSummary", "Peace Preserved: Peaceful Amnesia Maintained");
+}
+
 bool ADragonMemoryHoardActor::CanInteract_Implementation(AActor* Interactor) const
 {
     return !bIsResolved && IsValid(Interactor);

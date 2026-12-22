@@ -130,8 +130,21 @@ void UEdrathPlatformSubsystem::ApplyRTX5070LaptopOptimizations()
     GEngine->Exec(GetWorld(), TEXT("r.Nanite.Streaming.PoolSize 768"));
 }
 
+void UEdrathPlatformSubsystem::SetEcoBatteryMode(bool bEnableEco)
+{
+    if (bIsMobile)
+    {
+        ApplyDeviceTier(bEnableEco ? EEdrathDeviceTier::Mobile_Low : EEdrathDeviceTier::Mobile_Mid);
+    }
+    else
+    {
+        ApplyDeviceTier(bEnableEco ? EEdrathDeviceTier::Laptop_Battery : EEdrathDeviceTier::Laptop_RTX5070);
+    }
+}
+
 void UEdrathPlatformSubsystem::SetTouchControlsEnabled(bool bEnable)
 {
+    bTouchControlsEnabled = bEnable;
     APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
     if (PC)
     {
