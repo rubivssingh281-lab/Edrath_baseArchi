@@ -19,6 +19,7 @@ class EDRATH_API AMemoryFruitTreeActor : public AActor, public IEdrathInteractab
 
 public:
     AMemoryFruitTreeActor();
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Edrath|Hollowgreen")
     TObjectPtr<UStaticMeshComponent> TreeMesh;
@@ -46,6 +47,10 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="Edrath|Hollowgreen")
     void ModifyMemoryAnchor(FGameplayTag AnchorTag, FText MutationDescription);
+
+    /** Destroys any dynamically spawned memory area actor cleanly upon teardown or realm reset. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Hollowgreen")
+    void ClearSpawnedMemoryArea();
 
     UFUNCTION(BlueprintPure, Category="Edrath|Hollowgreen")
     bool HasBeenHarvested() const { return bHasBeenHarvested; }

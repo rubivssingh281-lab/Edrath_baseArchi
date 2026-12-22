@@ -50,6 +50,10 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Quests")
     bool IsDragonApocalyptic() const { return bDragonApocalyptic; }
 
+    /** Returns localized summary text describing the crystal hoard's current narrative outcome. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Quests")
+    FText GetHoardOutcomeSummaryText() const;
+
     // IEdrathInteractableInterface
     virtual bool CanInteract_Implementation(AActor* Interactor) const override;
     virtual FText GetInteractionPrompt_Implementation(AActor* Interactor) const override;

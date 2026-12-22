@@ -12,6 +12,26 @@ AMemoryFruitTreeActor::AMemoryFruitTreeActor()
     RootComponent = TreeMesh;
 }
 
+void AMemoryFruitTreeActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    ClearSpawnedMemoryArea();
+    Super::EndPlay(EndPlayReason);
+}
+
+void AMemoryFruitTreeActor::ClearSpawnedMemoryArea()
+{
+    if (SpawnedMemoryArea)
+    {
+        SpawnedMemoryArea->Destroy();
+        SpawnedMemoryArea = nullptr;
+    }
+    if (StreamedMemoryLevel)
+    {
+        StreamedMemoryLevel->SetIsRequestingUnloadAndRemoval(true);
+        StreamedMemoryLevel = nullptr;
+    }
+}
+
 AActor* AMemoryFruitTreeActor::HarvestMemoryFruit(AActor* Harvester)
 {
     if (bHasBeenHarvested || !Harvester || !GetWorld())
