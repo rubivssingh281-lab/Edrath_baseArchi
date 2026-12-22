@@ -68,11 +68,12 @@ bool AAct4NhalDirector::TriggerDeadChildProphecy(const FText& ProphecyText)
 
 bool AAct4NhalDirector::ResolveCompanionBetrayal(FName CompanionId, bool bReconcileWithAlly)
 {
-    if (bBetrayalAverted)
+    if (bBetrayalChoiceCommitted)
     {
         return false;
     }
 
+    bBetrayalChoiceCommitted = true;
     bBetrayalAverted = bReconcileWithAlly;
 
     if (GetWorld() && GetWorld()->GetGameInstance())

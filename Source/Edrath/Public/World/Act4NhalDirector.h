@@ -79,6 +79,13 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Act4")
     bool IsLedgerTwistRevealed() const { return bLedgerTwistRevealed; }
 
+    UFUNCTION(BlueprintPure, Category="Edrath|Act4")
+    bool HasCommittedBetrayalChoice() const { return bBetrayalChoiceCommitted; }
+
+    /** Normalized Act 4 progression across Nhal states [0.0 .. 1.0]. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Act4")
+    float GetAct4CompletionRatio() const { return FMath::Clamp(static_cast<float>(static_cast<uint8>(CurrentState)) / 5.0f, 0.0f, 1.0f); }
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|Act4")
     FOnAct4StateChangedSignature OnAct4StateChanged;
 
@@ -103,6 +110,7 @@ private:
 
     FText CachedProphecyText;
     bool bProphecyReceived = false;
+    bool bBetrayalChoiceCommitted = false;
     bool bBetrayalAverted = false;
     bool bLedgerTwistRevealed = false;
 };

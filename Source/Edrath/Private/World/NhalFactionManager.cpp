@@ -130,3 +130,22 @@ bool ANhalFactionManager::RestoreNhalCitizenViaBlackClock(FName CitizenId, AActo
     }
     return false;
 }
+
+int32 ANhalFactionManager::GetFactionStandingMargin() const
+{
+    return GetFactionReputation(RestorationistsFactionTag) - GetFactionReputation(RevanchistsFactionTag);
+}
+
+FGameplayTag ANhalFactionManager::GetDominantFactionTag() const
+{
+    const int32 Margin = GetFactionStandingMargin();
+    if (Margin > 0)
+    {
+        return RestorationistsFactionTag;
+    }
+    if (Margin < 0)
+    {
+        return RevanchistsFactionTag;
+    }
+    return FGameplayTag();
+}

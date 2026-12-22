@@ -66,6 +66,14 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Nhal")
     bool HasTriggeredTwistThree() const { return bTwistThreeTriggered; }
 
+    /** Signed reputation balance: positive favors Restorationists, negative favors Revanchists. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Nhal")
+    int32 GetFactionStandingMargin() const;
+
+    /** Returns the leading Nhal faction tag, or an invalid tag if standings are tied. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Nhal")
+    FGameplayTag GetDominantFactionTag() const;
+
 private:
     TMap<FGameplayTag, int32> FactionReputation;
     TSet<FName> RestoredCitizens;
