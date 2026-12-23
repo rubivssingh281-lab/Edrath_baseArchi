@@ -2,11 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "EdrathPlatformSubsystem.h"
 #include "EdrathTouchControlsWidget.generated.h"
 
 class UButton;
 class UPanelWidget;
-class UEdrathPlatformSubsystem;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTouchActionTriggered);
 
@@ -36,6 +36,13 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Edrath|UI|Touch")
     bool IsTouchControlsActive() const { return bIsTouchActive; }
+
+    /** Adjusts touch action container opacity for visual unobtrusiveness [0.15 .. 1.0]. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|UI|Touch")
+    void SetTouchControlsOpacity(float OpacityAlpha);
+
+    UFUNCTION(BlueprintPure, Category="Edrath|UI|Touch")
+    float GetTouchControlsOpacity() const { return TouchControlsOpacity; }
 
     UPROPERTY(BlueprintAssignable, Category="Edrath|UI|Touch")
     FOnTouchActionTriggered OnAttackButtonPressed;
@@ -74,8 +81,16 @@ protected:
     UFUNCTION()
     void HandleToggleLedgerClicked();
 
+    UFUNCTION()
+    void HandlePlatformTierChanged(EEdrathDeviceTier NewTier);
+
     UPROPERTY(BlueprintReadOnly, Category="Edrath|UI|Touch")
     bool bIsTouchActive = false;
+
+    UPROPERTY(BlueprintReadOnly, Category="Edrath|UI|Touch")
+    float TouchControlsOpacity = 0.85f;
+
+    TWeakObjectPtr<UEdrathPlatformSubsystem> BoundPlatformSubsystem;
 
     UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Edrath|UI|Touch")
     TObjectPtr<UButton> AttackButton;

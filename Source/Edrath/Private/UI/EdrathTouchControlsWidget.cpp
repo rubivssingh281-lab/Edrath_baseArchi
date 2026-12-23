@@ -34,11 +34,26 @@ void UEdrathTouchControlsWidget::NativeConstruct()
         ToggleLedgerButton->OnClicked.AddUniqueDynamic(this, &UEdrathTouchControlsWidget::HandleToggleLedgerClicked);
     }
 
+    if (GetWorld() && GetWorld()->GetGameInstance())
+    {
+        if (UEdrathPlatformSubsystem* PlatformSys = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathPlatformSubsystem>())
+        {
+            BoundPlatformSubsystem = PlatformSys;
+            PlatformSys->OnPlatformTierChanged.AddUniqueDynamic(this, &UEdrathTouchControlsWidget::HandlePlatformTierChanged);
+        }
+    }
+
     EvaluatePlatformVisibility();
 }
 
 void UEdrathTouchControlsWidget::NativeDestruct()
 {
+    if (BoundPlatformSubsystem.IsValid())
+    {
+        BoundPlatformSubsystem->OnPlatformTierChanged.RemoveDynamic(this, &UEdrathTouchControlsWidget::HandlePlatformTierChanged);
+        BoundPlatformSubsystem.Reset();
+    }
+
     if (AttackButton)
     {
         AttackButton->OnClicked.RemoveDynamic(this, &UEdrathTouchControlsWidget::HandleAttackClicked);
@@ -75,11 +90,22 @@ void UEdrathTouchControlsWidget::EvaluatePlatformVisibility()
     {
         if (UEdrathPlatformSubsystem* PlatformSys = GetWorld()->GetGameInstance()->GetSubsystem<UEdrathPlatformSubsystem>())
         {
-            bShouldEnable = PlatformSys->IsMobilePlatform();
+            bShouldEnable = PlatformSys->IsMobilePlatform() || PlatformSys->AreTouchControlsEnabled();
         }
     }
 
     SetTouchControlsActive(bShouldEnable);
+}
+
+void UEdrathTouchControlsWidget::HandlePlatformTierChanged(EEdrathDeviceTier)
+{
+    EvaluatePlatformVisibility();
+}
+
+void UEdrathTouchControlsWidget::SetTouchControlsOpacity(float OpacityAlpha)
+{
+    TouchControlsOpacity = FMath::Clamp(OpacityAlpha, 0.15f, 1.0f);
+    SetRenderOpacity(TouchControlsOpacity);
 }
 
 void UEdrathTouchControlsWidget::SetTouchControlsActive(bool bActive)
