@@ -46,6 +46,16 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|AshenExpanse")
     FText GetCurrentLivingNpcDialogue() const { return CurrentLivingNpcDialogue; }
 
+    UFUNCTION(BlueprintPure, Category="Edrath|AshenExpanse")
+    AActor* GetBoundLivingNpc() const { return LivingNpc.Get(); }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|AshenExpanse")
+    bool IsLivingNpcBound() const { return LivingNpcId.IsValid(); }
+
+    /** Resets disturbed tomb state when restoring an Ashen Expanse loop or checkpoint. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|AshenExpanse")
+    void ResetTombDisturbance();
+
     virtual bool CanInteract_Implementation(AActor* Interactor) const override;
     virtual FText GetInteractionPrompt_Implementation(AActor* Interactor) const override;
     virtual FText GetInteractionTargetName_Implementation() const override;

@@ -95,3 +95,9 @@ bool ATombSarcophagusActor::ExecuteInteraction_Implementation(AActor* Interactor
     }
     return DisturbTomb(Interactor);
 }
+
+void ATombSarcophagusActor::ResetTombDisturbance()
+{
+    bHasBeenDisturbed = false;
+    CurrentLivingNpcDialogue = FText::GetEmpty();
+}

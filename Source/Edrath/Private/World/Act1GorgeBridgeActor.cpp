@@ -114,6 +114,11 @@ FText AAct1GorgeBridgeActor::GetInteractionTargetName_Implementation() const
 
 bool AAct1GorgeBridgeActor::ExecuteInteraction_Implementation(AActor* Interactor)
 {
+    return ShiftBridgeWithClock(Interactor);
+}
+
+bool AAct1GorgeBridgeActor::ShiftBridgeWithClock(AActor* Interactor)
+{
     if (!CanInteract_Implementation(Interactor))
     {
         return false;

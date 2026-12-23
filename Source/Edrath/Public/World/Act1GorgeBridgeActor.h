@@ -44,6 +44,13 @@ public:
     UFUNCTION(BlueprintPure, Category = "Edrath|Bridge")
     bool IsPassable() const { return GetCurrentActorTimelineState() == ETimelineState::RejectedTimeline; }
 
+    UFUNCTION(BlueprintPure, Category = "Edrath|Bridge")
+    bool IsPlayerNearChasm() const { return bPlayerNearChasm; }
+
+    /** Shifts bridge passability using Interactor's Black Clock resonance component. */
+    UFUNCTION(BlueprintCallable, Category = "Edrath|Bridge")
+    bool ShiftBridgeWithClock(AActor* Interactor);
+
     UFUNCTION(BlueprintCallable, Category = "Edrath|Bridge")
     void BindToDirector(AAct1PreAlphaSliceDirector* InDirector);
 
