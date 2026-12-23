@@ -38,6 +38,8 @@ bool AVillageVotingShrineActor::CastFinalVote(bool bResurrectDeceased, bool bExp
     }
 
     bVoteResolved = true;
+    bResurrectedDeceased = bResurrectDeceased;
+    bMayorCorruptionExposed = bExposeMayorCorruption;
 
     if (GetWorld() && GetWorld()->GetGameInstance())
     {
@@ -49,6 +51,21 @@ bool AVillageVotingShrineActor::CastFinalVote(bool bResurrectDeceased, bool bExp
 
     OnVoteResolved.Broadcast(bResurrectDeceased, bExposeMayorCorruption);
     return true;
+}
+
+FText AVillageVotingShrineActor::GetVoteSummaryText() const
+{
+    if (!bVoteResolved)
+    {
+        return NSLOCTEXT("Edrath", "VoteUnresolvedSummary", "Unresolved: Annual Ballot Pending");
+    }
+    if (bResurrectedDeceased)
+    {
+        return NSLOCTEXT("Edrath", "VoteResurrectSummary", "Deceased Citizen Restored at Cost of Living Villager");
+    }
+    return bMayorCorruptionExposed
+        ? NSLOCTEXT("Edrath", "VoteExposedSummary", "Rigged Ballot Exposed: Mayor's Corruption Uncovered")
+        : NSLOCTEXT("Edrath", "VotePreservedSummary", "Order Preserved: Rigged Vote Sealed");
 }
 
 bool AVillageVotingShrineActor::CanInteract_Implementation(AActor* Interactor) const

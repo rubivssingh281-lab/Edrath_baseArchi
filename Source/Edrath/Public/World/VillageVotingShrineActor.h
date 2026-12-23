@@ -57,6 +57,16 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Quests")
     bool IsVoteResolved() const { return bVoteResolved; }
 
+    UFUNCTION(BlueprintPure, Category="Edrath|Quests")
+    bool IsMayorCorruptExposed() const { return bVoteResolved && bMayorCorruptionExposed; }
+
+    UFUNCTION(BlueprintPure, Category="Edrath|Quests")
+    bool DidResurrectDeceased() const { return bVoteResolved && bResurrectedDeceased; }
+
+    /** Returns localized summary text describing the village ballot shrine outcome. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Quests")
+    FText GetVoteSummaryText() const;
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Quests")
     bool bDefaultResurrectDeceased = false;
 
@@ -74,4 +84,6 @@ public:
 private:
     bool bLedgerInspected = false;
     bool bVoteResolved = false;
+    bool bResurrectedDeceased = false;
+    bool bMayorCorruptionExposed = false;
 };

@@ -56,6 +56,17 @@ bool AWeddingAltarActor::ExecuteWeddingChoice(bool bMergeTimelines)
     return true;
 }
 
+FText AWeddingAltarActor::GetWeddingOutcomeSummaryText() const
+{
+    if (!bIsResolved)
+    {
+        return NSLOCTEXT("Edrath", "WeddingUnresolved", "Unresolved: Memory Echo Intact");
+    }
+    return bMergedTimelines
+        ? NSLOCTEXT("Edrath", "WeddingMerged", "Timelines Merged: Separate Families Erased")
+        : NSLOCTEXT("Edrath", "WeddingSevered", "Memory Echo Severed: Present Families Preserved");
+}
+
 bool AWeddingAltarActor::CanInteract_Implementation(AActor* Interactor) const
 {
     return Interactor != nullptr && !bIsResolved;

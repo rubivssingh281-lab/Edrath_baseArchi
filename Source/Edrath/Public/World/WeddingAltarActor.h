@@ -56,6 +56,13 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Quests")
     bool IsAltarInspected() const { return bAltarInspected; }
 
+    UFUNCTION(BlueprintPure, Category="Edrath|Quests")
+    int32 GetLivingFamilyCount() const { return CurrentLivingFamilyActors.Num(); }
+
+    /** Returns localized summary text describing the wedding altar's resolution state. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Quests")
+    FText GetWeddingOutcomeSummaryText() const;
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Quests")
     bool bDefaultMergeTimelines = false;
 
