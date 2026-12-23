@@ -128,6 +128,22 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|CombatFeedback")
     void ClearAllActorHitStopTimers();
 
+    /** Returns remaining duration in seconds of the active global hit-stop window, or 0.0f if idle. */
+    UFUNCTION(BlueprintPure, Category="Edrath|CombatFeedback")
+    float GetRemainingHitStopSeconds(float CurrentWorldTimeSeconds) const;
+
+    /** Returns true if TargetActor currently has a pending per-actor hit-stop dilation timer. */
+    UFUNCTION(BlueprintPure, Category="Edrath|CombatFeedback")
+    bool HasActiveActorHitStop(AActor* TargetActor) const;
+
+    /** Immediately clears TargetActor hit-stop dilation and restores CustomTimeDilation = 1.0f. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|CombatFeedback")
+    bool ClearActorHitStop(AActor* TargetActor);
+
+    /** Resets refractory cooldowns, timers, and cached hit-stop profile. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|CombatFeedback")
+    void ResetHitStopState();
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|CombatFeedback")
     FOnHitStopTriggered OnHitStopTriggered;
 

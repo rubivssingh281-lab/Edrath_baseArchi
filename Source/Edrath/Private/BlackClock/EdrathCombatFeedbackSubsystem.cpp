@@ -200,6 +200,47 @@ void UEdrathCombatFeedbackSubsystem::ClearAllActorHitStopTimers()
     ActiveActorHitStopTimers.Empty();
 }
 
+float UEdrathCombatFeedbackSubsystem::GetRemainingHitStopSeconds(float CurrentWorldTimeSeconds) const
+{
+    return IsHitStopActive(CurrentWorldTimeSeconds)
+        ? FMath::Max(0.0f, ActiveHitStopEndTimestampSeconds - CurrentWorldTimeSeconds)
+        : 0.0f;
+}
+
+bool UEdrathCombatFeedbackSubsystem::HasActiveActorHitStop(AActor* TargetActor) const
+{
+    return IsValid(TargetActor) && ActiveActorHitStopTimers.Contains(TWeakObjectPtr<AActor>(TargetActor));
+}
+
+bool UEdrathCombatFeedbackSubsystem::ClearActorHitStop(AActor* TargetActor)
+{
+    if (!IsValid(TargetActor))
+    {
+        return false;
+    }
+
+    const TWeakObjectPtr<AActor> WeakTarget(TargetActor);
+    FTimerHandle ExistingHandle;
+    if (ActiveActorHitStopTimers.RemoveAndCopyValue(WeakTarget, ExistingHandle))
+    {
+        if (UWorld* World = TargetActor->GetWorld())
+        {
+            World->GetTimerManager().ClearTimer(ExistingHandle);
+        }
+        TargetActor->CustomTimeDilation = 1.0f;
+        return true;
+    }
+    return false;
+}
+
+void UEdrathCombatFeedbackSubsystem::ResetHitStopState()
+{
+    ClearAllActorHitStopTimers();
+    LastHitStopTimestampSeconds = -10.0f;
+    ActiveHitStopEndTimestampSeconds = -10.0f;
+    LastHitStopProfile = FEdrathHitStopProfile();
+}
+
 void UEdrathCombatFeedbackSubsystem::ApplyPerActorHitStopDilation(AActor* TargetActor, float DilationScale, float DurationSeconds)
 {
     if (!IsValid(TargetActor))
