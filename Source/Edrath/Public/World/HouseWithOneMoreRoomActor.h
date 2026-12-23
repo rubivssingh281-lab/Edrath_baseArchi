@@ -19,6 +19,7 @@ class EDRATH_API AHouseWithOneMoreRoomActor : public AActor, public IEdrathInter
 
 public:
     AHouseWithOneMoreRoomActor();
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|SideQuests")
     TArray<TSubclassOf<AActor>> ProceduralRoomClasses;
@@ -40,6 +41,14 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Edrath|SideQuests")
     bool IsFinalAtrocityRoomUnlocked() const { return bFinalAtrocityRoomUnlocked; }
+
+    /** Destroys all procedurally spawned expansion chambers cleanly on teardown or reset. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|SideQuests")
+    void ClearSpawnedRooms();
+
+    /** Normalized room manifestation progress [0.0 .. 1.0] against configured room classes. */
+    UFUNCTION(BlueprintPure, Category="Edrath|SideQuests")
+    float GetRoomProgressRatio() const;
 
     // IEdrathInteractableInterface
     virtual bool CanInteract_Implementation(AActor* Interactor) const override;

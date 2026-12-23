@@ -9,6 +9,40 @@ AHouseWithOneMoreRoomActor::AHouseWithOneMoreRoomActor()
     PrimaryActorTick.bCanEverTick = false;
 }
 
+void AHouseWithOneMoreRoomActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    ClearSpawnedRooms();
+    Super::EndPlay(EndPlayReason);
+}
+
+void AHouseWithOneMoreRoomActor::ClearSpawnedRooms()
+{
+    for (AActor* RoomActor : SpawnedRooms)
+    {
+        if (RoomActor)
+        {
+            RoomActor->Destroy();
+        }
+    }
+    SpawnedRooms.Reset();
+}
+
+float AHouseWithOneMoreRoomActor::GetRoomProgressRatio() const
+{
+    if (bFinalAtrocityRoomUnlocked)
+    {
+        return 1.0f;
+    }
+    if (ProceduralRoomClasses.IsEmpty())
+    {
+        return 0.0f;
+    }
+    return FMath::Clamp(
+        static_cast<float>(SpawnedRooms.Num()) / static_cast<float>(ProceduralRoomClasses.Num()),
+        0.0f,
+        1.0f);
+}
+
 AActor* AHouseWithOneMoreRoomActor::OnOwnerRememberedSpawnNextRoom()
 {
     const int32 RoomIndex = SpawnedRooms.Num();
