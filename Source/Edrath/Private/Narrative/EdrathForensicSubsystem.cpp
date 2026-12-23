@@ -127,6 +127,45 @@ int32 UEdrathForensicSubsystem::GetAnalyzedClueCount() const
     return Count;
 }
 
+int32 UEdrathForensicSubsystem::GetSynthesizedBreakthroughClueCount() const
+{
+    int32 Count = 0;
+    for (const auto& Kvp : ClueMatrix)
+    {
+        if (Kvp.Value.Status == EEdrathClueInvestigationStatus::SynthesizedBreakthrough)
+        {
+            ++Count;
+        }
+    }
+    return Count;
+}
+
+int32 UEdrathForensicSubsystem::MarkAllCluesAnalyzed()
+{
+    int32 UpdatedCount = 0;
+    for (auto& Kvp : ClueMatrix)
+    {
+        if (Kvp.Value.Status == EEdrathClueInvestigationStatus::Discovered)
+        {
+            Kvp.Value.Status = EEdrathClueInvestigationStatus::AnalyzedInLedger;
+            ++UpdatedCount;
+        }
+    }
+    return UpdatedCount;
+}
+
+float UEdrathForensicSubsystem::GetInvestigationCompletionRatio() const
+{
+    if (ClueMatrix.IsEmpty())
+    {
+        return 0.0f;
+    }
+    return FMath::Clamp(
+        static_cast<float>(GetAnalyzedClueCount()) / static_cast<float>(ClueMatrix.Num()),
+        0.0f,
+        1.0f);
+}
+
 void UEdrathForensicSubsystem::ResetForensicMatrix()
 {
     ClueMatrix.Empty();

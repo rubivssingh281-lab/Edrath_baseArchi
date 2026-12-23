@@ -60,6 +60,18 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Forensics")
     int32 GetAnalyzedClueCount() const;
 
+    /** Returns count of clues synthesized into confirmed contradiction breakthroughs. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Forensics")
+    int32 GetSynthesizedBreakthroughClueCount() const;
+
+    /** Marks all currently discovered clues as analyzed in the Forensic Ledger, returning updated count. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Forensics")
+    int32 MarkAllCluesAnalyzed();
+
+    /** Normalized forensic completion ratio across discovered clues [0.0 .. 1.0]. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Forensics")
+    float GetInvestigationCompletionRatio() const;
+
     /** Clears all discovered clues & breakthroughs cleanly when wiping or resetting a timeline. */
     UFUNCTION(BlueprintCallable, Category="Edrath|Forensics")
     void ResetForensicMatrix();
