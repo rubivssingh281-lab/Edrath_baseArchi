@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.32.0] - 2026-12-23
+
+### Added & Integrated (Phase 38 Combat Feedback Timing, Forensics Bulk Analysis, Touch Reactivity & World Side-Quest Polish)
+- **Combat Feedback & Forensics (`UEdrathCombatFeedbackSubsystem`, `UEdrathForensicSubsystem`)**:
+  - Added `GetRemainingHitStopSeconds()`, `HasActiveActorHitStop()`, `ClearActorHitStop()`, and `ResetHitStopState()` on `UEdrathCombatFeedbackSubsystem`.
+  - Added `GetSynthesizedBreakthroughClueCount()`, `MarkAllCluesAnalyzed()`, and `GetInvestigationCompletionRatio()` on `UEdrathForensicSubsystem`.
+- **Touch Controls & Procedural World Actors (`UEdrathTouchControlsWidget`, `AHouseWithOneMoreRoomActor`, `AAct1GorgeBridgeActor`, `ATombSarcophagusActor`, `AWeddingAltarActor`, `AVillageVotingShrineActor`)**:
+  - Bound `UEdrathTouchControlsWidget` live to `UEdrathPlatformSubsystem::OnPlatformTierChanged` with `RemoveDynamic` teardown cleanup, checked `AreTouchControlsEnabled()`, and added `SetTouchControlsOpacity()`.
+  - Added `EndPlay`/`ClearSpawnedRooms()`/`GetRoomProgressRatio()` to `AHouseWithOneMoreRoomActor`, `IsPlayerNearChasm()`/`ShiftBridgeWithClock()` to `AAct1GorgeBridgeActor`, and `GetBoundLivingNpc()`/`ResetTombDisturbance()` to `ATombSarcophagusActor`.
+  - Added localized outcome summaries (`GetWeddingOutcomeSummaryText`, `GetVoteSummaryText`, `IsMayorCorruptExposed`, `DidResurrectDeceased`) to `AWeddingAltarActor` and `AVillageVotingShrineActor`.
+- **Verification**:
+  - Added `FEdrathStage16CombatFeedbackForensicsTouchAndWorldTest` (`57` unique UE automation suites).
+
 ## [0.31.0] - 2026-12-22
 
 ### Added & Integrated (Phase 37 Late-Game Act 4–6 Progression, Eco Platform Mode, Forensics/Dialogue Polish & Rig Holstering)

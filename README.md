@@ -77,6 +77,7 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 35** | **Quest Journal Queries, Island Discovery, Live Widget Delegates, Timeline Audio Sync & Shader VFX** | `UEdrathQuestSubsystem`, `AUnwrittenIslandSpawner`, `UBlackClockWidget`, `UEchoCombatBufferWidget`, `UBlackClockComponent`, `AEdrathCompanionCharacter`, `Shaders/*.usf`, `UEdrathVisualFXSubsystem` | `FEdrathStage13QuestWidgetAudioCompanionAndVFXTest` (`54` unique suites) |
 | **Phase 36** | **Scanner Dormancy, VRAM Telemetry, World/NPC Events, Act 1–3 Progress APIs & Save/UI Polish** | `UKaelInteractionScannerComponent`, `UEdrathHardwareOptimizationSubsystem`, `APossibilityShiftActor`, `ATimeLoopSettlementManager`, `AAshenNPCCharacter`, `ASettlementVillagerCharacter`, `Act1`–`Act3` Directors, `AEdrathGameModeBase`, `UEdrathReticleWidget`, `UForensicLedgerWidget`, `UEdrathSaveSubsystem` | `FEdrathStage14CampaignDirectorsNPCsAndWidgetsTest` (`55` unique suites) |
 | **Phase 37** | **Act 4–6 Director Progression, Nhal Dominance, Platform Eco Mode, Rig Holstering & Forensics/Dialogue Polish** | `Act4`–`Act6` Directors, `ANhalFactionManager`, `UEdrathPlatformSubsystem`, `UEdrathAudioSubsystem`, `UForensicContradictionWidget`, `UMemoryDialogueWidget`, `UKaelModularRigComponent`, `AMemoryFruitTreeActor`, `ADragonMemoryHoardActor` | `FEdrathStage15LateGameDirectorsPlatformAndUIExtensionTest` (`56` unique suites), PR Code Review & Merge |
+| **Phase 38** | **Combat Feedback Hit-Stop API, Forensics Bulk Analysis, Touch Platform Reactivity & Side-Quest Polish** | `UEdrathCombatFeedbackSubsystem`, `UEdrathForensicSubsystem`, `UEdrathTouchControlsWidget`, `AHouseWithOneMoreRoomActor`, `AAct1GorgeBridgeActor`, `ATombSarcophagusActor`, `AWeddingAltarActor`, `AVillageVotingShrineActor` | `FEdrathStage16CombatFeedbackForensicsTouchAndWorldTest` (`57` unique suites) |
 
 ---
 
@@ -2079,3 +2080,19 @@ Completed late-game campaign progression APIs, Act 4 betrayal state fix, Eco bat
 | **5** | `feat(rig,terrain): add KaelModularRig holster toggle/preset checks and surface stealth noise attenuation` | `UKaelModularRigComponent::ToggleWeaponHolster`, `UEdrathTerrainSubsystem::GetSurfaceNoiseAttenuationScale` |
 | **6** | `fix(world): add MemoryFruitTree EndPlay cleanup/unload and DragonMemoryHoard summary text` | `AMemoryFruitTreeActor::ClearSpawnedMemoryArea`, `ADragonMemoryHoardActor::GetHoardOutcomeSummaryText` |
 | **7** | `test,docs(stage15): add Stage 15 late-game directors, platform & UI suite and update CHANGELOG & README` | `FEdrathStage15LateGameDirectorsPlatformAndUIExtensionTest` (`56` suites), `CHANGELOG.md` (`[0.31.0]`), `README.md` |
+
+---
+
+## 27. Stage 16 — Hit-Stop Queries, Forensics Matrix, Touch Reactivity & Side-Quest Polish (Direct `main`)
+
+Upgraded combat feedback timing APIs, forensic bulk analysis & completion ratios, live platform-reactive touch UI, procedural room teardown cleanup, and side-quest actor inspection summaries across **7 sequential commits** directly on `main`:
+
+| Commit # | Conventional Commit Scope | Deliverables |
+| :---: | :--- | :--- |
+| **1** | `feat(combat-feedback): add hit-stop remaining query, single-actor dilation clear, and reset` | `GetRemainingHitStopSeconds`, `HasActiveActorHitStop`, `ClearActorHitStop`, `ResetHitStopState` |
+| **2** | `feat(forensics): add bulk clue analysis, breakthrough clue count, and completion ratio` | `MarkAllCluesAnalyzed`, `GetSynthesizedBreakthroughClueCount`, `GetInvestigationCompletionRatio` |
+| **3** | `feat(ui,touch): bind TouchControlsWidget to live platform/touch events with cleanup` | Live `OnPlatformTierChanged` delegate + `RemoveDynamic`, `AreTouchControlsEnabled()`, opacity setter |
+| **4** | `fix(world,house): add HouseWithOneMoreRoom EndPlay cleanup and room progress ratio` | `ClearSpawnedRooms()`, `EndPlay` teardown cleanup, `GetRoomProgressRatio()` |
+| **5** | `feat(world,act1-ashen): add GorgeBridge proximity/shift helper and TombSarcophagus reset & NPC query` | `ShiftBridgeWithClock`, `IsPlayerNearChasm`, `GetBoundLivingNpc`, `ResetTombDisturbance` |
+| **6** | `feat(quests,world): add WeddingAltar and VillageVotingShrine outcome inspection & summaries` | `GetWeddingOutcomeSummaryText`, `GetVoteSummaryText`, `IsMayorCorruptExposed`, `DidResurrectDeceased` |
+| **7** | `test,docs(stage16): add Stage 16 combat-feedback, forensics, touch & world suite and update CHANGELOG & README` | `FEdrathStage16CombatFeedbackForensicsTouchAndWorldTest` (`57` suites), `CHANGELOG.md` (`[0.32.0]`), `README.md` |

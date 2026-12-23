@@ -4809,3 +4809,111 @@ bool FEdrathStage15LateGameDirectorsPlatformAndUIExtensionTest::RunTest(const FS
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathStage16CombatFeedbackForensicsTouchAndWorldTest,
+    "Edrath.Stage16.CombatFeedbackForensicsTouchAndWorldVerification",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathStage16CombatFeedbackForensicsTouchAndWorldTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UEdrathGameInstance* GameInstance = NewObject<UEdrathGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->bReplayTelemetrySpoolOnInit = false;
+    GameInstance->Init();
+
+    AKaelCharacter* Kael = TestWorld->SpawnActor<AKaelCharacter>();
+    UEdrathCombatFeedbackSubsystem* Feedback = GameInstance->GetSubsystem<UEdrathCombatFeedbackSubsystem>();
+    UEdrathForensicSubsystem* Forensics = GameInstance->GetSubsystem<UEdrathForensicSubsystem>();
+    UEdrathPlatformSubsystem* Platform = GameInstance->GetSubsystem<UEdrathPlatformSubsystem>();
+
+    if (Feedback && Kael)
+    {
+        Feedback->ResetHitStopState();
+        Feedback->TriggerHitStop(EEdrathImpactSeverity::PoiseShatter, 10.0f);
+        TestTrue(TEXT("GetRemainingHitStopSeconds reports active hit-stop window"),
+            Feedback->GetRemainingHitStopSeconds(10.02f) > 0.0f);
+
+        Feedback->ApplyPerActorHitStopDilation(Kael, 0.2f, 0.1f);
+        TestTrue(TEXT("HasActiveActorHitStop tracks dilated Kael"), Feedback->HasActiveActorHitStop(Kael));
+        TestTrue(TEXT("ClearActorHitStop clears Kael timer cleanly"), Feedback->ClearActorHitStop(Kael));
+        TestFalse(TEXT("ClearActorHitStop removes active tracking"), Feedback->HasActiveActorHitStop(Kael));
+        Feedback->ResetHitStopState();
+        TestEqual(TEXT("ResetHitStopState clears active window"), Feedback->GetRemainingHitStopSeconds(10.02f), 0.0f);
+    }
+
+    if (Forensics)
+    {
+        Forensics->ResetForensicMatrix();
+        Forensics->RegisterDiscoveredClue(EdrathGameplayTags::EvidenceHandwriting, EEdrathRegion::Veyl,
+            FText::FromString(TEXT("Same handwriting as Kael.")));
+        TestEqual(TEXT("MarkAllCluesAnalyzed transitions discovered clue"), Forensics->MarkAllCluesAnalyzed(), 1);
+        TestEqual(TEXT("Forensic completion ratio equals 1.0"), Forensics->GetInvestigationCompletionRatio(), 1.0f);
+        Forensics->CommitBreakthrough(EdrathGameplayTags::DeductionAct1CryptPriestContradiction,
+            EdrathGameplayTags::EvidenceHandwriting, EdrathGameplayTags::EvidencePriestLivingVoice);
+        TestTrue(TEXT("GetSynthesizedBreakthroughClueCount counts synthesized clue"),
+            Forensics->GetSynthesizedBreakthroughClueCount() >= 1);
+    }
+
+    UEdrathTouchControlsWidget* TouchWidget = NewObject<UEdrathTouchControlsWidget>(TestWorld);
+    if (TouchWidget && Platform)
+    {
+        Platform->SetTouchControlsEnabled(true);
+        TouchWidget->EvaluatePlatformVisibility();
+        TestTrue(TEXT("TouchControlsWidget activates when Platform enables touch controls"),
+            TouchWidget->IsTouchControlsActive());
+        TouchWidget->SetTouchControlsOpacity(0.55f);
+        TestEqual(TEXT("TouchControlsWidget stores clamped opacity"), TouchWidget->GetTouchControlsOpacity(), 0.55f);
+    }
+
+    AHouseWithOneMoreRoomActor* House = TestWorld->SpawnActor<AHouseWithOneMoreRoomActor>();
+    AAct1GorgeBridgeActor* Bridge = TestWorld->SpawnActor<AAct1GorgeBridgeActor>();
+    ATombSarcophagusActor* Tomb = TestWorld->SpawnActor<ATombSarcophagusActor>();
+    AWeddingAltarActor* WeddingAltar = TestWorld->SpawnActor<AWeddingAltarActor>();
+    AVillageVotingShrineActor* VotingShrine = TestWorld->SpawnActor<AVillageVotingShrineActor>();
+
+    if (House)
+    {
+        House->UnlockFinalAtrocityRoom();
+        TestEqual(TEXT("House room progress ratio equals 1.0 when unlocked"), House->GetRoomProgressRatio(), 1.0f);
+        House->ClearSpawnedRooms();
+    }
+
+    if (Bridge && Kael)
+    {
+        TestTrue(TEXT("ShiftBridgeWithClock shifts GorgeBridge using Kael BlackClock"), Bridge->ShiftBridgeWithClock(Kael));
+        TestTrue(TEXT("GorgeBridge becomes passable in RejectedTimeline"), Bridge->IsPassable());
+    }
+
+    if (Tomb && Kael)
+    {
+        const FGuid TombNpcId = FGuid::NewGuid();
+        TestTrue(TEXT("Tomb binds living NPC cleanly"), Tomb->BindLivingNpc(Kael, TombNpcId));
+        TestTrue(TEXT("IsLivingNpcBound returns true"), Tomb->IsLivingNpcBound());
+        TestTrue(TEXT("DisturbTomb mutates memory"), Tomb->DisturbTomb(Kael));
+        Tomb->ResetTombDisturbance();
+        TestFalse(TEXT("ResetTombDisturbance clears disturbed state"), Tomb->HasBeenDisturbed());
+    }
+
+    if (WeddingAltar && VotingShrine)
+    {
+        TestEqual(TEXT("Initial living family actor count is zero"), WeddingAltar->GetLivingFamilyCount(), 0);
+        TestFalse(TEXT("Wedding outcome summary is non-empty"), WeddingAltar->GetWeddingOutcomeSummaryText().IsEmpty());
+
+        TestTrue(TEXT("Voting shrine records corrupt mayor exposure"), VotingShrine->CastFinalVote(false, true));
+        TestTrue(TEXT("IsMayorCorruptExposed reflects cast ballot"), VotingShrine->IsMayorCorruptExposed());
+        TestFalse(TEXT("GetVoteSummaryText describes ballot outcome"), VotingShrine->GetVoteSummaryText().IsEmpty());
+    }
+
+    GameInstance->bFlushTelemetrySpoolOnShutdown = false;
+    GameInstance->Shutdown();
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
