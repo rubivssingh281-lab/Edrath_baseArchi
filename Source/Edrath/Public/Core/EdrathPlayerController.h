@@ -75,6 +75,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Input|UI")
     bool DismissActiveOverlays();
 
+    /** Returns true when Forensic Ledger, Contradiction Board, or Memory Dialogue blocks combat/movement. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Input|UI")
+    bool IsGameplayInputBlockedByModalOverlay() const;
+
     /** Saves current gameplay state to disk and triggers asynchronous MemoryAPI snapshot sync. */
     UFUNCTION(BlueprintCallable, Category="Edrath|Input|SaveSystem")
     bool QuickSaveAndSyncCloud(const FString& SlotName = TEXT(""));
@@ -165,6 +169,7 @@ private:
     void HandleQuickSaveInputWrapper();
     void HandleQuickLoadInputWrapper();
     void HandleDismissOverlayInputWrapper();
+    void SyncScannerPauseWithHUDState();
 
     TWeakObjectPtr<UEdrathTouchControlsWidget> BoundTouchControls;
 };

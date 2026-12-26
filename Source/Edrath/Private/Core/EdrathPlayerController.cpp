@@ -156,8 +156,30 @@ void AEdrathPlayerController::HandleDismissOverlayInputWrapper()
     DismissActiveOverlays();
 }
 
+bool AEdrathPlayerController::IsGameplayInputBlockedByModalOverlay() const
+{
+    const AEdrathHUD* EdrathHUD = Cast<AEdrathHUD>(GetHUD());
+    return EdrathHUD != nullptr && EdrathHUD->IsAnyModalOverlayOpen();
+}
+
+void AEdrathPlayerController::SyncScannerPauseWithHUDState()
+{
+    if (AKaelCharacter* Kael = GetControlledKael())
+    {
+        if (Kael->InteractionScannerComponent)
+        {
+            Kael->InteractionScannerComponent->SetScanningPaused(IsGameplayInputBlockedByModalOverlay());
+        }
+    }
+}
+
 void AEdrathPlayerController::ProcessMoveInput(const FVector2D& MovementVector)
 {
+    if (IsGameplayInputBlockedByModalOverlay())
+    {
+        return;
+    }
+
     AKaelCharacter* Kael = GetControlledKael();
     if (!Kael || MovementVector.IsNearlyZero())
     {
@@ -185,6 +207,11 @@ void AEdrathPlayerController::ProcessMoveInput(const FVector2D& MovementVector)
 
 void AEdrathPlayerController::ProcessLookInput(const FVector2D& LookVector)
 {
+    if (IsGameplayInputBlockedByModalOverlay())
+    {
+        return;
+    }
+
     const AKaelCharacter* Kael = GetControlledKael();
     if (Kael && Kael->DualCameraComponent &&
         Kael->DualCameraComponent->GetCurrentCameraMode() == EEdrathCameraMode::InteriorThirdPerson)
@@ -229,6 +256,11 @@ void AEdrathPlayerController::SnapCameraYawRight()
 
 void AEdrathPlayerController::HandlePrimaryAttack()
 {
+    if (IsGameplayInputBlockedByModalOverlay())
+    {
+        return;
+    }
+
     if (AKaelCharacter* Kael = GetControlledKael())
     {
         Kael->PerformPrimaryAttack();
@@ -237,6 +269,11 @@ void AEdrathPlayerController::HandlePrimaryAttack()
 
 void AEdrathPlayerController::HandleDodgeRoll()
 {
+    if (IsGameplayInputBlockedByModalOverlay())
+    {
+        return;
+    }
+
     if (AKaelCharacter* Kael = GetControlledKael())
     {
         Kael->PerformDodge();
@@ -245,6 +282,11 @@ void AEdrathPlayerController::HandleDodgeRoll()
 
 void AEdrathPlayerController::HandleParry()
 {
+    if (IsGameplayInputBlockedByModalOverlay())
+    {
+        return;
+    }
+
     if (AKaelCharacter* Kael = GetControlledKael())
     {
         Kael->PerformParry();
@@ -253,6 +295,11 @@ void AEdrathPlayerController::HandleParry()
 
 void AEdrathPlayerController::HandleEchoStrike()
 {
+    if (IsGameplayInputBlockedByModalOverlay())
+    {
+        return;
+    }
+
     if (AKaelCharacter* Kael = GetControlledKael())
     {
         Kael->PerformEchoStrike(DefaultEchoStrikeLookbackSeconds);
@@ -261,6 +308,11 @@ void AEdrathPlayerController::HandleEchoStrike()
 
 void AEdrathPlayerController::HandlePossibilityShift()
 {
+    if (IsGameplayInputBlockedByModalOverlay())
+    {
+        return;
+    }
+
     if (AKaelCharacter* Kael = GetControlledKael())
     {
         Kael->ActivateBlackClockShift();
@@ -269,6 +321,11 @@ void AEdrathPlayerController::HandlePossibilityShift()
 
 bool AEdrathPlayerController::HandleInteract()
 {
+    if (IsGameplayInputBlockedByModalOverlay())
+    {
+        return false;
+    }
+
     if (AKaelCharacter* Kael = GetControlledKael())
     {
         if (Kael->InteractionScannerComponent)
@@ -284,6 +341,7 @@ void AEdrathPlayerController::ToggleForensicLedger()
     if (AEdrathHUD* EdrathHUD = Cast<AEdrathHUD>(GetHUD()))
     {
         EdrathHUD->ToggleForensicLedger();
+        SyncScannerPauseWithHUDState();
     }
 }
 
@@ -292,6 +350,7 @@ void AEdrathPlayerController::ToggleContradictionBoard()
     if (AEdrathHUD* EdrathHUD = Cast<AEdrathHUD>(GetHUD()))
     {
         EdrathHUD->ToggleContradictionBoard();
+        SyncScannerPauseWithHUDState();
     }
 }
 
@@ -299,7 +358,9 @@ bool AEdrathPlayerController::DismissActiveOverlays()
 {
     if (AEdrathHUD* EdrathHUD = Cast<AEdrathHUD>(GetHUD()))
     {
-        return EdrathHUD->DismissAllOverlays() > 0;
+        const bool bDismissed = EdrathHUD->DismissAllOverlays() > 0;
+        SyncScannerPauseWithHUDState();
+        return bDismissed;
     }
     return false;
 }
