@@ -4917,3 +4917,122 @@ bool FEdrathStage16CombatFeedbackForensicsTouchAndWorldTest::RunTest(const FStri
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FEdrathStage17WeatherAIManagersAndWorldActorsTest,
+    "Edrath.Stage17.WeatherAICompanionModalInputAndAct1ActorsVerification",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEdrathStage17WeatherAIManagersAndWorldActorsTest::RunTest(const FString&)
+{
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestWorld)
+    {
+        AddError(TEXT("Test world must be created"));
+        return false;
+    }
+
+    UEdrathGameInstance* GameInstance = NewObject<UEdrathGameInstance>(TestWorld);
+    TestWorld->SetGameInstance(GameInstance);
+    GameInstance->bReplayTelemetrySpoolOnInit = false;
+    GameInstance->Init();
+
+    AKaelCharacter* Kael = TestWorld->SpawnActor<AKaelCharacter>();
+    UEdrathWeatherSubsystem* Weather = GameInstance->GetSubsystem<UEdrathWeatherSubsystem>();
+    UEdrathAudioSubsystem* Audio = GameInstance->GetSubsystem<UEdrathAudioSubsystem>();
+    AEdrathCompanionAIController* CompanionAI = TestWorld->SpawnActor<AEdrathCompanionAIController>();
+    AEdrathPlayerController* PlayerController = TestWorld->SpawnActor<AEdrathPlayerController>();
+    ABuriedFutureGraveActor* Grave = TestWorld->SpawnActor<ABuriedFutureGraveActor>();
+    ALastHonestKingMonumentActor* Monument = TestWorld->SpawnActor<ALastHonestKingMonumentActor>();
+    ADyingSoldierActor* Soldier = TestWorld->SpawnActor<ADyingSoldierActor>();
+    APriestCorpseActor* Priest = TestWorld->SpawnActor<APriestCorpseActor>();
+    AKaelHouseInteriorActor* HouseInterior = TestWorld->SpawnActor<AKaelHouseInteriorActor>();
+
+    if (Weather && Audio)
+    {
+        Weather->SetActiveWeather(EEdrathWeatherType::CrownBlizzard);
+        TestTrue(TEXT("CrownBlizzard reports active severe weather"), Weather->IsSevereWeatherActive());
+        TestTrue(TEXT("Blizzard environmental instability rate exceeds zero"), Weather->GetEnvironmentalInstabilityRate() > 0.0f);
+
+        Weather->SetActiveWeather(EEdrathWeatherType::NhalGeothermalSteam);
+        TestEqual(TEXT("Nhal steam switches audio to DeepSubterranean"),
+            Audio->GetActiveAcousticProfile(), EEdrathAcousticProfile::DeepSubterranean);
+
+        Weather->SetActiveWeather(EEdrathWeatherType::AshenChronalStorm);
+        TestEqual(TEXT("Ashen storm restores ExteriorOpenField audio"),
+            Audio->GetActiveAcousticProfile(), EEdrathAcousticProfile::ExteriorOpenField);
+
+        Weather->ResetToClearSky();
+        TestFalse(TEXT("ClearChronalSky clears severe weather flag"), Weather->IsSevereWeatherActive());
+    }
+
+    if (CompanionAI && Kael)
+    {
+        CompanionAI->ReactToEnemyPoiseShatter(Kael, 1.0f);
+        TestTrue(TEXT("CompanionAI records active assist target"), CompanionAI->HasAssistTarget());
+        CompanionAI->Tick(1.5f);
+        TestFalse(TEXT("Expired combat support clears stale AssistTargetActor"), CompanionAI->HasAssistTarget());
+
+        CompanionAI->ReactToBlackClockUsage(90.0f);
+        TestEqual(TEXT("High suspicion triggers HostileDefection"),
+            CompanionAI->GetBehaviorMode(), ECompanionBehaviorMode::HostileDefection);
+        CompanionAI->ResetSuspicion(10.0f);
+        TestEqual(TEXT("ResetSuspicion restores FollowingHero behavior"),
+            CompanionAI->GetBehaviorMode(), ECompanionBehaviorMode::FollowingHero);
+
+        if (Weather)
+        {
+            Weather->SetActiveWeather(EEdrathWeatherType::CrownBlizzard);
+            CompanionAI->SyncFollowBehaviorFromWorldWeather();
+            TestEqual(TEXT("Blizzard tightens companion FollowDistance to 160"), CompanionAI->FollowDistance, 160.0f);
+        }
+    }
+
+    if (PlayerController)
+    {
+        TestFalse(TEXT("Gameplay input unblocked when no modal overlay is active"),
+            PlayerController->IsGameplayInputBlockedByModalOverlay());
+        TestFalse(TEXT("HandleInteract safely returns false with no focused interactable"),
+            PlayerController->HandleInteract());
+    }
+
+    if (Grave && Monument)
+    {
+        Grave->bDefaultAnchorLovingFather = false;
+        TestTrue(TEXT("Grave interaction uses configurable bDefaultAnchorLovingFather"),
+            IEdrathInteractableInterface::Execute_ExecuteInteraction(Grave, Kael));
+        TestFalse(TEXT("Grave outcome reflects configured false default"), Grave->IsLovingFatherAnchor());
+        TestFalse(TEXT("GetGraveOutcomeSummaryText returns readable summary"), Grave->GetGraveOutcomeSummaryText().IsEmpty());
+        Grave->ResetGraveState();
+        TestFalse(TEXT("ResetGraveState restores unexhumed state"), Grave->IsExhumed());
+
+        Monument->InspectConfessionPlaque();
+        Monument->ResolveRoyalConfession(true);
+        TestFalse(TEXT("GetMonumentOutcomeSummaryText summarizes exposed criminal"),
+            Monument->GetMonumentOutcomeSummaryText().IsEmpty());
+        Monument->ResetMonumentState();
+        TestFalse(TEXT("ResetMonumentState resets monument resolved flag"), Monument->IsMonumentResolved());
+    }
+
+    if (Soldier && Priest && HouseInterior)
+    {
+        Soldier->TriggerDialogue(Kael);
+        TestFalse(TEXT("GetLastSpokenDialogue returns dying soldier plea"), Soldier->GetLastSpokenDialogue().IsEmpty());
+        Soldier->ResetSoldierDialogueState();
+        TestFalse(TEXT("ResetSoldierDialogueState resets dialogue trigger"), Soldier->HasTriggeredDialogue());
+
+        TestEqual(TEXT("Priest corpse reports 114 years deceased"), Priest->GetYearsDeceased(), 114);
+        Priest->InspectCorpse(Kael);
+        TestTrue(TEXT("IsCorpseInspected updates after inspection"), Priest->IsCorpseInspected());
+        TestFalse(TEXT("GetTwistSummaryText describes inspected priest state"), Priest->GetTwistSummaryText().IsEmpty());
+
+        TestEqual(TEXT("HouseInterior initially reports 0 inspected clues"), HouseInterior->GetInspectedClueCount(), 0);
+        HouseInterior->SetInteriorMode(true);
+        TestTrue(TEXT("IsPlayerInsideHouse updates to true"), HouseInterior->IsPlayerInsideHouse());
+    }
+
+    GameInstance->bFlushTelemetrySpoolOnShutdown = false;
+    GameInstance->Shutdown();
+    TestWorld->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
