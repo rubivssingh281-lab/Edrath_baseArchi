@@ -58,6 +58,14 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Quests")
     bool WasTrueCriminalExposed() const { return bTrueCriminalExposed; }
 
+    /** Returns localized summary text describing the royal confession's political outcome. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Quests")
+    FText GetMonumentOutcomeSummaryText() const;
+
+    /** Resets plaque inspection and confession state on checkpoint reload. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Quests")
+    void ResetMonumentState();
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Quests")
     bool bDefaultExposeTrueCriminal = true;
 

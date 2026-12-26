@@ -89,3 +89,23 @@ bool ALastHonestKingMonumentActor::ExecuteInteraction_Implementation(AActor* Int
     }
     return ResolveRoyalConfession(bDefaultExposeTrueCriminal);
 }
+
+FText ALastHonestKingMonumentActor::GetMonumentOutcomeSummaryText() const
+{
+    if (!bIsResolved)
+    {
+        return bPlaqueInspected
+            ? NSLOCTEXT("Edrath", "MonumentInspectedSummary", "Erased Signature Discovered Beneath King's Oath")
+            : NSLOCTEXT("Edrath", "MonumentUnresolvedSummary", "Unresolved: Royal Confession Sealed");
+    }
+    return bTrueCriminalExposed
+        ? NSLOCTEXT("Edrath", "MonumentExposedSummary", "Erased General Exposed: Civil War Reignited")
+        : NSLOCTEXT("Edrath", "MonumentPeaceSummary", "False Confession Upheld: National Peace Preserved");
+}
+
+void ALastHonestKingMonumentActor::ResetMonumentState()
+{
+    bPlaqueInspected = false;
+    bIsResolved = false;
+    bTrueCriminalExposed = false;
+}

@@ -53,6 +53,18 @@ public:
     UFUNCTION(BlueprintPure, Category="Edrath|Quests")
     bool IsLovingFatherAnchor() const { return bLovingFatherAnchor; }
 
+    /** Configures the default memory anchor chosen when interacting directly with [E]. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Edrath|Quests")
+    bool bDefaultAnchorLovingFather = true;
+
+    /** Returns localized summary text describing the exhumed grave's timeline outcome. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Quests")
+    FText GetGraveOutcomeSummaryText() const;
+
+    /** Resets exhumation visibility and quest state when rolling back a timeline save. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Quests")
+    void ResetGraveState();
+
     // IEdrathInteractableInterface
     virtual bool CanInteract_Implementation(AActor* Interactor) const override;
     virtual FText GetInteractionPrompt_Implementation(AActor* Interactor) const override;

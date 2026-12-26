@@ -67,5 +67,26 @@ FText ABuriedFutureGraveActor::GetInteractionTargetName_Implementation() const
 
 bool ABuriedFutureGraveActor::ExecuteInteraction_Implementation(AActor*)
 {
-    return ExhumeFutureGrave(true);
+    return ExhumeFutureGrave(bDefaultAnchorLovingFather);
+}
+
+FText ABuriedFutureGraveActor::GetGraveOutcomeSummaryText() const
+{
+    if (!bIsExhumed)
+    {
+        return NSLOCTEXT("Edrath", "GraveUnexhumedSummary", "Undisturbed Future-Dated Grave");
+    }
+    return bLovingFatherAnchor
+        ? NSLOCTEXT("Edrath", "GraveLovingFatherSummary", "Exhumed: Family Anchored to Loving Father")
+        : NSLOCTEXT("Edrath", "GraveStrangerSummary", "Exhumed: Family Anchored to Violent Stranger");
+}
+
+void ABuriedFutureGraveActor::ResetGraveState()
+{
+    bIsExhumed = false;
+    bLovingFatherAnchor = true;
+    if (FutureCorpseMesh)
+    {
+        FutureCorpseMesh->SetVisibility(false);
+    }
 }
