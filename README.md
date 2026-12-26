@@ -78,6 +78,7 @@ The codebase features an end-to-end, deterministic 20-phase polish across all ga
 | **Phase 36** | **Scanner Dormancy, VRAM Telemetry, World/NPC Events, Act 1–3 Progress APIs & Save/UI Polish** | `UKaelInteractionScannerComponent`, `UEdrathHardwareOptimizationSubsystem`, `APossibilityShiftActor`, `ATimeLoopSettlementManager`, `AAshenNPCCharacter`, `ASettlementVillagerCharacter`, `Act1`–`Act3` Directors, `AEdrathGameModeBase`, `UEdrathReticleWidget`, `UForensicLedgerWidget`, `UEdrathSaveSubsystem` | `FEdrathStage14CampaignDirectorsNPCsAndWidgetsTest` (`55` unique suites) |
 | **Phase 37** | **Act 4–6 Director Progression, Nhal Dominance, Platform Eco Mode, Rig Holstering & Forensics/Dialogue Polish** | `Act4`–`Act6` Directors, `ANhalFactionManager`, `UEdrathPlatformSubsystem`, `UEdrathAudioSubsystem`, `UForensicContradictionWidget`, `UMemoryDialogueWidget`, `UKaelModularRigComponent`, `AMemoryFruitTreeActor`, `ADragonMemoryHoardActor` | `FEdrathStage15LateGameDirectorsPlatformAndUIExtensionTest` (`56` unique suites), PR Code Review & Merge |
 | **Phase 38** | **Combat Feedback Hit-Stop API, Forensics Bulk Analysis, Touch Platform Reactivity & Side-Quest Polish** | `UEdrathCombatFeedbackSubsystem`, `UEdrathForensicSubsystem`, `UEdrathTouchControlsWidget`, `AHouseWithOneMoreRoomActor`, `AAct1GorgeBridgeActor`, `ATombSarcophagusActor`, `AWeddingAltarActor`, `AVillageVotingShrineActor` | `FEdrathStage16CombatFeedbackForensicsTouchAndWorldTest` (`57` unique suites) |
+| **Phase 39** | **Weather Acoustic Recovery, Companion AI Assist Lifecycle, Modal Input Lock & Act 1/Quest Polish** | `UEdrathWeatherSubsystem`, `AEdrathCompanionAIController`, `AEdrathPlayerController`, `ABuriedFutureGraveActor`, `ALastHonestKingMonumentActor`, `ADyingSoldierActor`, `APriestCorpseActor`, `AKaelHouseInteriorActor` | `FEdrathStage17WeatherAIManagersAndWorldActorsTest` (`58` unique suites) |
 
 ---
 
@@ -2096,3 +2097,19 @@ Upgraded combat feedback timing APIs, forensic bulk analysis & completion ratios
 | **5** | `feat(world,act1-ashen): add GorgeBridge proximity/shift helper and TombSarcophagus reset & NPC query` | `ShiftBridgeWithClock`, `IsPlayerNearChasm`, `GetBoundLivingNpc`, `ResetTombDisturbance` |
 | **6** | `feat(quests,world): add WeddingAltar and VillageVotingShrine outcome inspection & summaries` | `GetWeddingOutcomeSummaryText`, `GetVoteSummaryText`, `IsMayorCorruptExposed`, `DidResurrectDeceased` |
 | **7** | `test,docs(stage16): add Stage 16 combat-feedback, forensics, touch & world suite and update CHANGELOG & README` | `FEdrathStage16CombatFeedbackForensicsTouchAndWorldTest` (`57` suites), `CHANGELOG.md` (`[0.32.0]`), `README.md` |
+
+---
+
+## 28. Stage 17 — Weather Acoustic Recovery, AI Assist Lifecycle, Modal Input Lock & Act 1 Polish (Direct `main`)
+
+Upgraded weather-to-audio recovery & severity APIs, companion AI expired assist-target cleanup, modal HUD input locking paired with interaction-scanner dormancy, and Act 1 / side-quest actor inspection & reset helpers across **7 sequential commits** directly on `main`:
+
+| Commit # | Conventional Commit Scope | Deliverables |
+| :---: | :--- | :--- |
+| **1** | `feat(weather): extend acoustic recovery across weather hazards and add severity/clear APIs` | `SetActiveWeather` storm/spore recovery, `ResetToClearSky`, `IsSevereWeatherActive`, `GetEnvironmentalInstabilityRate` |
+| **2** | `fix(ai): clear expired combat assist targets on dormancy and add weather-follow & suspicion reset` | `AssistTargetActor.Reset()` on timeout, `SyncFollowBehaviorFromWorldWeather`, `ResetSuspicion`, `HasAssistTarget` |
+| **3** | `fix(input,hud): block gameplay/combat actions during modal overlays and pause interaction scanner` | `IsGameplayInputBlockedByModalOverlay`, input gating across combat/movement, `SyncScannerPauseWithHUDState` |
+| **4** | `feat(quests,world): add BuriedFutureGrave default config/reset and KingMonument outcome summaries` | `bDefaultAnchorLovingFather`, `GetGraveOutcomeSummaryText`, `ResetGraveState`, `GetMonumentOutcomeSummaryText`, `ResetMonumentState` |
+| **5** | `feat(act1,world): add DyingSoldier, PriestCorpse, and KaelHouseInterior inspection queries` | `GetLastSpokenDialogue`/`ResetSoldierDialogueState`, `GetTwistSummaryText`/`GetYearsDeceased`, `GetInspectedClueCount`/`IsPlayerInsideHouse` |
+| **6** | `test(stage17): add weather, companion AI, modal input lock & Act 1 actor automation suite` | `FEdrathStage17WeatherAIManagersAndWorldActorsTest` (`58` unique UE suites) |
+| **7** | `docs(stage17): document Stage 17 weather, AI, modal lock & Act 1 upgrades in CHANGELOG & README` | `CHANGELOG.md` (`[0.33.0]`), `README.md` (Phase 39 & Section 28) |

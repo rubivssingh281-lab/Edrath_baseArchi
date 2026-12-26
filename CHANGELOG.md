@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Nanite asset ingestion for Veyl gothic cathedral ruins and Hollowgreen root structures.
 
+## [0.33.0] - 2026-12-26
+
+### Added & Integrated (Phase 39 Weather Acoustic Recovery, AI Assist Lifecycle, Modal Input Lock & Act 1/Quest Polish)
+- **Weather & Companion AI Lifecycle (`UEdrathWeatherSubsystem`, `AEdrathCompanionAIController`)**:
+  - Extended `UEdrathWeatherSubsystem::SetActiveWeather` to restore `ExteriorOpenField` acoustics across `AshenChronalStorm`, `HollowgreenSporeRain`, and `ClearChronalSky`, and added `ResetToClearSky()`, `IsSevereWeatherActive()`, and `GetEnvironmentalInstabilityRate()`.
+  - Cleared expired `AssistTargetActor` references upon combat-support timeout in `AEdrathCompanionAIController::Tick`, and added `SyncFollowBehaviorFromWorldWeather()`, `ResetSuspicion()`, and `HasAssistTarget()`.
+- **Modal Input Locking & World Quest Actors (`AEdrathPlayerController`, `ABuriedFutureGraveActor`, `ALastHonestKingMonumentActor`, `ADyingSoldierActor`, `APriestCorpseActor`, `AKaelHouseInteriorActor`)**:
+  - Blocked movement, look, combat, and interaction triggers when a modal HUD overlay is active (`IsGameplayInputBlockedByModalOverlay()`) while automatically pausing/resuming `UKaelInteractionScannerComponent`.
+  - Replaced hardcoded `ABuriedFutureGraveActor` interaction default with configurable `bDefaultAnchorLovingFather`, and added localized outcome summaries and checkpoint reset helpers across `ABuriedFutureGraveActor`, `ALastHonestKingMonumentActor`, `ADyingSoldierActor`, `APriestCorpseActor`, and `AKaelHouseInteriorActor`.
+- **Verification**:
+  - Added `FEdrathStage17WeatherAIManagersAndWorldActorsTest` (`58` unique UE automation suites).
+
 ## [0.32.0] - 2026-12-23
 
 ### Added & Integrated (Phase 38 Combat Feedback Timing, Forensics Bulk Analysis, Touch Reactivity & World Side-Quest Polish)
