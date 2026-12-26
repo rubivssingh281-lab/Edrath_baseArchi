@@ -184,3 +184,16 @@ bool APriestCorpseActor::ExecuteInteraction_Implementation(AActor* Interactor)
     }
     return ReconstructMemory(Interactor);
 }
+
+FText APriestCorpseActor::GetTwistSummaryText() const
+{
+    if (bMemoryReconstructed)
+    {
+        return NSLOCTEXT("Edrath", "PriestTwistBrokenSummary", "Twist Confirmed: The Priest Died 114 Years Ago; Settlement Loop Broken");
+    }
+    if (bCorpseInspected)
+    {
+        return NSLOCTEXT("Edrath", "PriestTwistInspectedSummary", "Forensic Dating Complete: Remains Deceased for 114 Years");
+    }
+    return NSLOCTEXT("Edrath", "PriestTwistPendingSummary", "Sealed Sarcophagus: Crypt Twist Unexamined");
+}

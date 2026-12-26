@@ -67,6 +67,13 @@ public:
     UFUNCTION(BlueprintPure, Category = "Edrath|House")
     bool AreAllForensicCluesInspected() const { return bHandwritingInspected && bPortraitInspected; }
 
+    UFUNCTION(BlueprintPure, Category = "Edrath|House")
+    bool IsPlayerInsideHouse() const { return bIsPlayerInside; }
+
+    /** Returns count of inspected forensic clues inside Kael's house (0..2). */
+    UFUNCTION(BlueprintPure, Category = "Edrath|House")
+    int32 GetInspectedClueCount() const { return (bHandwritingInspected ? 1 : 0) + (bPortraitInspected ? 1 : 0); }
+
     UFUNCTION(BlueprintCallable, Category = "Edrath|House")
     void BindToDirector(AAct1PreAlphaSliceDirector* InDirector);
 

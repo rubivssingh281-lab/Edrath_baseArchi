@@ -72,6 +72,16 @@ public:
     UFUNCTION(BlueprintPure, Category = "Edrath|Crypt")
     bool HasBrokenSettlementLoop() const { return bMemoryReconstructed; }
 
+    UFUNCTION(BlueprintPure, Category = "Edrath|Crypt")
+    bool IsCorpseInspected() const { return bCorpseInspected; }
+
+    UFUNCTION(BlueprintPure, Category = "Edrath|Crypt")
+    int32 GetYearsDeceased() const { return YearsDeceased; }
+
+    /** Returns localized summary text of the priest crypt investigation stage. */
+    UFUNCTION(BlueprintPure, Category = "Edrath|Crypt")
+    FText GetTwistSummaryText() const;
+
     UFUNCTION(BlueprintCallable, Category = "Edrath|Crypt")
     void BindToDirector(AAct1PreAlphaSliceDirector* InDirector);
 

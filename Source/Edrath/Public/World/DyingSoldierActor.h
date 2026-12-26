@@ -60,6 +60,14 @@ public:
     UFUNCTION(BlueprintPure, Category = "Edrath|Dialogue")
     bool HasTriggeredDialogue() const { return bHasTriggeredDialogue; }
 
+    /** Returns the dying plea line spoken by the battlefield soldier. */
+    UFUNCTION(BlueprintPure, Category = "Edrath|Dialogue")
+    FText GetLastSpokenDialogue() const { return SpokenDialogue; }
+
+    /** Resets dialogue state when restarting the battlefield slice or loading a prior save. */
+    UFUNCTION(BlueprintCallable, Category = "Edrath|Dialogue")
+    void ResetSoldierDialogueState() { bHasTriggeredDialogue = false; }
+
     UFUNCTION(BlueprintCallable, Category = "Edrath|Dialogue")
     void BindToDirector(AAct1PreAlphaSliceDirector* InDirector);
 
