@@ -58,6 +58,17 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|CompanionAI")
     void AdaptFollowBehaviorToWeather(EEdrathWeatherType ActiveWeather, float VisibilityDistance);
 
+    /** Pulls active weather hazard from UEdrathWeatherSubsystem and adapts companion follow radius. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|CompanionAI")
+    void SyncFollowBehaviorFromWorldWeather();
+
+    /** Lowers suspicion back below hostile thresholds and returns companion AI to FollowingHero. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|CompanionAI")
+    void ResetSuspicion(float NewLevel = 10.0f);
+
+    UFUNCTION(BlueprintPure, Category="Edrath|CompanionAI")
+    bool HasAssistTarget() const { return AssistTargetActor.IsValid(); }
+
     UFUNCTION(BlueprintPure, Category="Edrath|CompanionAI")
     AActor* GetAssistTargetActor() const { return AssistTargetActor.Get(); }
 

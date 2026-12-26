@@ -1,6 +1,8 @@
 #include "Character/EdrathCompanionAIController.h"
 #include "Character/EdrathCompanionCharacter.h"
 #include "Character/KaelCharacter.h"
+#include "World/EdrathWeatherSubsystem.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -29,9 +31,13 @@ void AEdrathCompanionAIController::Tick(float DeltaTime)
     if (ForesightAnticipationTimer > 0.0f)
     {
         ForesightAnticipationTimer = FMath::Max(0.0f, ForesightAnticipationTimer - DeltaTime);
-        if (ForesightAnticipationTimer <= 0.0f && CurrentMode == ECompanionBehaviorMode::CombatSupport)
+        if (ForesightAnticipationTimer <= 0.0f)
         {
-            SetBehaviorMode(ECompanionBehaviorMode::FollowingHero);
+            AssistTargetActor.Reset();
+            if (CurrentMode == ECompanionBehaviorMode::CombatSupport)
+            {
+                SetBehaviorMode(ECompanionBehaviorMode::FollowingHero);
+            }
         }
     }
 
@@ -104,6 +110,38 @@ void AEdrathCompanionAIController::AdaptFollowBehaviorToWeather(EEdrathWeatherTy
         VisibilityDistance < 3600.0f;
 
     FollowDistance = bLowVisibilityWeather ? 160.0f : 280.0f;
+}
+
+void AEdrathCompanionAIController::SyncFollowBehaviorFromWorldWeather()
+{
+    if (const UWorld* World = GetWorld())
+    {
+        if (const UGameInstance* GI = World->GetGameInstance())
+        {
+            if (const UEdrathWeatherSubsystem* Weather = GI->GetSubsystem<UEdrathWeatherSubsystem>())
+            {
+                const FEdrathWeatherHazardState State = Weather->GetActiveHazardState();
+                AdaptFollowBehaviorToWeather(State.ActiveWeather, State.VisibilityDistanceUnits);
+            }
+        }
+    }
+}
+
+void AEdrathCompanionAIController::ResetSuspicion(float NewLevel)
+{
+    SuspicionLevel = FMath::Clamp(NewLevel, 0.0f, 100.0f);
+    if (SuspicionLevel < 50.0f && CurrentMode != ECompanionBehaviorMode::CombatSupport)
+    {
+        SetBehaviorMode(ECompanionBehaviorMode::FollowingHero);
+    }
+
+    if (ControlledCompanion)
+    {
+        const FCompanionRelationshipState Rel = ControlledCompanion->GetRelationshipState();
+        ControlledCompanion->SetAutonomousState(Rel.Loyalty, SuspicionLevel, Rel.bWithholdingCriticalTruth);
+    }
+
+    OnSuspicionEscalated.Broadcast(SuspicionLevel, SuspicionLevel >= 85.0f);
 }
 
 AEdrathCompanionCharacter* AEdrathCompanionAIController::GetCompanionCharacter() const
