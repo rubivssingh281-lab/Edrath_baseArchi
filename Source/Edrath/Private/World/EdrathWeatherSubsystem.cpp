@@ -53,7 +53,10 @@ void UEdrathWeatherSubsystem::SetActiveWeather(EEdrathWeatherType NewWeather)
     {
         if (UEdrathAudioSubsystem* Audio = GI->GetSubsystem<UEdrathAudioSubsystem>())
         {
-            if (NewWeather == EEdrathWeatherType::CrownBlizzard)
+            if (NewWeather == EEdrathWeatherType::CrownBlizzard ||
+                NewWeather == EEdrathWeatherType::AshenChronalStorm ||
+                NewWeather == EEdrathWeatherType::HollowgreenSporeRain ||
+                NewWeather == EEdrathWeatherType::ClearChronalSky)
             {
                 Audio->SetAcousticProfile(EEdrathAcousticProfile::ExteriorOpenField);
             }
@@ -203,4 +206,10 @@ void UEdrathWeatherSubsystem::ApplyThermalStatusToWeather(EEdrathThermalStatus T
 {
     CurrentThermalStatus = ThermalStatus;
     RecalculateHazardMetrics();
+}
+
+bool UEdrathWeatherSubsystem::IsSevereWeatherActive() const
+{
+    return CurrentHazardState.VisibilityDistanceUnits < 3600.0f ||
+           CurrentHazardState.ChronalInstabilityRatePerSec >= 0.75f;
 }

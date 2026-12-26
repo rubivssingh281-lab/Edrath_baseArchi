@@ -97,6 +97,18 @@ public:
     UFUNCTION(BlueprintCallable, Category="Edrath|Weather")
     void ApplyThermalStatusToWeather(EEdrathThermalStatus ThermalStatus);
 
+    /** Restores weather to ClearChronalSky and clears environmental hazards. */
+    UFUNCTION(BlueprintCallable, Category="Edrath|Weather")
+    void ResetToClearSky() { SetActiveWeather(EEdrathWeatherType::ClearChronalSky); }
+
+    /** Returns true when visibility or chronal instability indicates severe storm/fog/blizzard hazards. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Weather")
+    bool IsSevereWeatherActive() const;
+
+    /** Returns active Black Clock instability accumulation rate per second from weather hazards. */
+    UFUNCTION(BlueprintPure, Category="Edrath|Weather")
+    float GetEnvironmentalInstabilityRate() const { return CurrentHazardState.ChronalInstabilityRatePerSec; }
+
     UPROPERTY(BlueprintAssignable, Category="Edrath|Weather")
     FOnWeatherTransitioned OnWeatherTransitioned;
 
